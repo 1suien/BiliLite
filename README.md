@@ -431,3 +431,17 @@ workflow 幂等：`gh release view <tag>` 已存在时覆盖资产与说明；ta
 - 细节见 [docs/124-删除课表.md](docs/124-删除课表.md)；
 - 已发布 Release：[v0.4.94-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.94-restore)（资产 `BiliLite-0.4.94-debug.apk`，7,646,577 B，sha256 `9424d84ea6506029e2724bb81d5c5f7c73f699937b8a5928c783433b2b518b4c`）。
 
+
+## 修复「笔记无法使用」（0.4.95，2026-12-10）
+
+用户反馈点开「笔记」只有一条「正在加载视频…」，笔记功能完全用不了。原因是 `app/src/views/NotesView.vue` 被并发写入误覆盖成了播放页副本（2,542 行，`/notes` 路由却仍指向它），没有 `bvid` 所以永远停在加载态。这次按原设计重写了笔记页：
+
+- 独立笔记：文件夹 / 列表 / 编辑器三栏，标题 + 正文、搜索、移动到文件夹、删除进废纸篓（可恢复/彻底删除/清空）、Ctrl/⌘+S 保存，数据仍存本机 IndexedDB（`noteDocs` / `noteFolders`）；
+- 视频笔记：按「视频 → 分P」分组，点时间徽标可跳回播放页对应秒数；
+- 这次只改页面与样式，不动数据库结构，升级后原有笔记、文件夹、视频笔记都在。
+
+- APK：`BiliLite-0.4.95-debug.apk`，7,634,036 B，sha256 `9308c64c26b0072e7ff3964a285a901902df32f8ce017411ad2b7e5f5303d84d`，versionCode 99 / versionName 0.4.95；
+- 下载：`http://127.0.0.1:3080/dl/BiliLite-0.4.95-debug.apk`（固定名 `.../dl/BiliLite-latest.apk` 指向本版）；
+- 验收：`tools/browser/check-notespage.mjs` 23/23 通过（`check-nohome` 10/10、`check-local19` 13/13 回归）；
+- 细节见 [docs/125-修笔记页.md](docs/125-修笔记页.md)；
+- 已发布 Release：[v0.4.95-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.95-restore)（资产 `BiliLite-0.4.95-debug.apk`，7,634,036 B，sha256 `9308c64c26b0072e7ff3964a285a901902df32f8ce017411ad2b7e5f5303d84d`）。
