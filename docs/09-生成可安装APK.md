@@ -1,10 +1,27 @@
 # 09 生成可安装 APK（2026-10-25 实测通过）
 
-本工程的源码**已经真正构建出可安装的 debug APK**。当前产物是 0.4.20（2026-10-28 为「专注提醒 10 个 + 本地 BV 下载」第十八次出包），0.4.19 / 0.4.18 / 0.4.17 / 0.4.16 / 0.4.15 / 0.4.14 / 0.4.13 / 0.4.12 / 0.4.11 / 0.4.10 / 0.4.9 / 0.4.8 / 0.4.7 / 0.4.6 / 0.4.5 / 0.4.4 / 0.4.3 的历史出包记录保留在下面。
+本工程的源码**已经真正构建出可安装的 debug APK**。当前产物是 0.4.94（2026-12-10 为「删除课表」第二十二次出包），0.4.20 / 0.4.19 / 0.4.18 / 0.4.17 / 0.4.16 / 0.4.15 / 0.4.14 / 0.4.13 / 0.4.12 / 0.4.11 / 0.4.10 / 0.4.9 / 0.4.8 / 0.4.7 / 0.4.6 / 0.4.5 / 0.4.4 / 0.4.3 的历史出包记录保留在下面。
 
-> 0.4.20 / 0.4.19 / 0.4.18 / 0.4.17 / 0.4.16 / 0.4.15 / 0.4.14 / 0.4.13 / 0.4.12 目前只在本地出包，**还没发 GitHub Release**（要发就按同样流程：workflow 的 tag 分支加 `v0.4.20-restore*`、写 `docs/RELEASE-v0.4.20-restore.md`、打 tag 并 push）。上一个已发布版本：[v0.4.11-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.11-restore)（资产 `BiliLite-0.4.11-debug.apk`，4,105,236 B，sha256 `36210b14…`）。上一版 [v0.4.10-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.10-restore)（4,105,161 B，sha256 `ff69103d…`）、[v0.4.9-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.9-restore)（4,105,445 B，sha256 `37e15de5…`）、[v0.4.8-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.8-restore)（4,108,755 B，sha256 `bb61006c…`）保留。
+> 0.4.94 已发 Release：[v0.4.94-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.94-restore)（资产 `BiliLite-0.4.94-debug.apk`，7,646,577 B，sha256 `9424d84e…`）。0.4.92 / 0.4.20 / 0.4.19 / 0.4.18 / 0.4.17 / 0.4.16 / 0.4.15 / 0.4.14 / 0.4.13 / 0.4.12 目前只在本地出包，**还没发 GitHub Release**。上一个已发布版本：[v0.4.11-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.11-restore)（资产 `BiliLite-0.4.11-debug.apk`，4,105,236 B，sha256 `36210b14…`）。上一版 [v0.4.10-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.10-restore)（4,105,161 B，sha256 `ff69103d…`）、[v0.4.9-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.9-restore)（4,105,445 B，sha256 `37e15de5…`）、[v0.4.8-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.8-restore)（4,108,755 B，sha256 `bb61006c…`）保留。
 
-## 当前产物：`BiliLite-0.4.20-debug.apk`（本机构建）
+## 当前产物：`BiliLite-0.4.94-debug.apk`（本机构建）
+
+| 项目 | 值 |
+|---|---|
+| 文件 | `BiliLite-0.4.94-debug.apk` |
+| 大小 | 7,646,577 B |
+| SHA-256 | `9424d84ea6506029e2724bb81d5c5f7c73f699937b8a5928c783433b2b518b4c` |
+| versionCode / versionName | `98` / `0.4.94` |
+| minSdk / targetSdk / compileSdk | 22 / 34 / 34 |
+| 签名 | debug，v1 + v2 通过（v3 false） |
+| 构建 | `clean assembleDebug` 2m6s（302 tasks / 251 executed）；又一次 clean 1m15s，sha256 完全相同（可复现） |
+| 下载 | `http://127.0.0.1:3080/dl/BiliLite-0.4.94-debug.apk`（固定名 `.../dl/BiliLite-latest.apk`，指向本版） |
+| 校验 | `aapt2 dump badging` = package com.bililite.app / versionCode 98 / versionName 0.4.94 / minSdk 22 / target 34；`apksigner verify` v1+v2 通过；`zipalign -c -p 4` 通过；APK 内 `assets/public` 与 `app/dist` 一致（只多 cordova.js / cordova_plugins.js） |
+| 包内抽查 | 版本串只有 0.4.94；全包无「课表」字样、无 `/schedule` / `ScheduleView`；Dexie `version(15)` drop `courses` / `slots` 两表 |
+
+> **0.4.94 是删除课表的版本**（用户 2026-12-10 要求彻底删除）：页面、路由、导航、数据表、提醒、按计划专注、课表成就、备份项全部移除，升级后旧课表数据会被清掉（详见 [124-删除课表.md](124-删除课表.md)）。
+
+## 上一版产物：`BiliLite-0.4.20-debug.apk`（本机构建）
 
 | 项目 | 值 |
 |---|---|
@@ -19,7 +36,7 @@
 | 校验 | `aapt2 dump badging` = package com.bililite.app / versionCode 24 / versionName 0.4.20 / minSdk 22 / target 34；`apksigner verify` v1+v2 通过；`zipalign -c -p 4` 通过；APK 内 `assets/public` 与 `app/dist` 逐字节一致 |
 | 包内抽查 | 版本串只有 0.4.20；`LocalView-*.js` 含「BV 下载」；`classes4.dex` 有 2 处 `downloadFromUrl`；原生侧新增 `LocalMediaPlugin.downloadFromUrl`（HttpURLConnection 下载 B 站 MP4 到 App 私有目录） |
 
-## 上一版产物：`BiliLite-0.4.19-debug.apk`（本机构建）
+## 更早的产物：`BiliLite-0.4.19-debug.apk`（本机构建）
 
 | 项目 | 值 |
 |---|---|
