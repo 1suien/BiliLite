@@ -1,10 +1,27 @@
 # 09 生成可安装 APK（2026-10-25 实测通过）
 
-本工程的源码**已经真正构建出可安装的 debug APK**。当前产物是 0.4.97（2026-12-13 为「修复应用内更新」第二十五次出包），0.4.96 / 0.4.95 / 0.4.94 / 0.4.20 / 0.4.19 / 0.4.18 / 0.4.17 / 0.4.16 / 0.4.15 / 0.4.14 / 0.4.13 / 0.4.12 / 0.4.11 / 0.4.10 / 0.4.9 / 0.4.8 / 0.4.7 / 0.4.6 / 0.4.5 / 0.4.4 / 0.4.3 的历史出包记录保留在下面。
+本工程的源码**已经真正构建出可安装的 debug APK**。当前产物是 0.4.98（2026-12-13 为「修复扫码登录」第二十六次出包），0.4.97 / 0.4.96 / 0.4.95 / 0.4.94 / 0.4.20 / 0.4.19 / 0.4.18 / 0.4.17 / 0.4.16 / 0.4.15 / 0.4.14 / 0.4.13 / 0.4.12 / 0.4.11 / 0.4.10 / 0.4.9 / 0.4.8 / 0.4.7 / 0.4.6 / 0.4.5 / 0.4.4 / 0.4.3 的历史出包记录保留在下面。
 
-> 0.4.94 已发 Release：[v0.4.94-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.94-restore)（资产 `BiliLite-0.4.94-debug.apk`，7,646,577 B，sha256 `9424d84e…`）。0.4.95 也已发 Release：[v0.4.95-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.95-restore)（资产 `BiliLite-0.4.95-debug.apk`，7,634,036 B，sha256 `9308c64c…`）。**0.4.97 已发 Release：[v0.4.97-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.97-restore)（资产 `BiliLite-0.4.97-debug.apk`，7,623,258 B，sha256 `00a575c6…`）。** 0.4.96 目前只在本地出包，还没发 Release。0.4.92 / 0.4.20 / 0.4.19 / 0.4.18 / 0.4.17 / 0.4.16 / 0.4.15 / 0.4.14 / 0.4.13 / 0.4.12 目前只在本地出包，**还没发 GitHub Release**。上一个已发布版本：[v0.4.11-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.11-restore)（资产 `BiliLite-0.4.11-debug.apk`，4,105,236 B，sha256 `36210b14…`）。上一版 [v0.4.10-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.10-restore)（4,105,161 B，sha256 `ff69103d…`）、[v0.4.9-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.9-restore)（4,105,445 B，sha256 `37e15de5…`）、[v0.4.8-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.8-restore)（4,108,755 B，sha256 `bb61006c…`）保留。
+> 0.4.94 已发 Release：[v0.4.94-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.94-restore)（资产 `BiliLite-0.4.94-debug.apk`，7,646,577 B，sha256 `9424d84e…`）。0.4.95 也已发 Release：[v0.4.95-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.95-restore)（资产 `BiliLite-0.4.95-debug.apk`，7,634,036 B，sha256 `9308c64c…`）。**0.4.98 只在本地出包，还没发 Release。** 0.4.97 已发 Release：[v0.4.97-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.97-restore)（资产 `BiliLite-0.4.97-debug.apk`，7,623,258 B，sha256 `00a575c6…`）。** 0.4.96 目前只在本地出包，还没发 Release。0.4.92 / 0.4.20 / 0.4.19 / 0.4.18 / 0.4.17 / 0.4.16 / 0.4.15 / 0.4.14 / 0.4.13 / 0.4.12 目前只在本地出包，**还没发 GitHub Release**。上一个已发布版本：[v0.4.11-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.11-restore)（资产 `BiliLite-0.4.11-debug.apk`，4,105,236 B，sha256 `36210b14…`）。上一版 [v0.4.10-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.10-restore)（4,105,161 B，sha256 `ff69103d…`）、[v0.4.9-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.9-restore)（4,105,445 B，sha256 `37e15de5…`）、[v0.4.8-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.8-restore)（4,108,755 B，sha256 `bb61006c…`）保留。
 
-## 当前产物：`BiliLite-0.4.97-debug.apk`（本机构建）
+## 当前产物：`BiliLite-0.4.98-debug.apk`（本机构建）
+
+| 项目 | 值 |
+|---|---|
+| 文件 | `BiliLite-0.4.98-debug.apk` |
+| 大小 | 7,625,187 B |
+| SHA-256 | `370a3b566ed10f4eae5ea498db809df073b64c6ccddfa57ecae93437b4db709f` |
+| versionCode / versionName | `102` / `0.4.98` |
+| minSdk / targetSdk / compileSdk | 22 / 34 / 34 |
+| 签名 | debug，v1 + v2 通过（v3 false） |
+| 构建 | `clean assembleDebug` 57s（302 tasks / 252 executed）；再次 clean sha256 相同（可复现） |
+| 下载 | `http://127.0.0.1:3080/dl/BiliLite-0.4.98-debug.apk`（固定名 `.../dl/BiliLite-latest.apk`，指向本版） |
+| 校验 | `aapt2 dump badging` = versionCode 102 / versionName 0.4.98 / minSdk 22 / target 34；`apksigner verify` v1+v2 通过；`zipalign -c -p 4` 通过；APK 内 `assets/public` 与 `app/dist` 一致 |
+| 包内抽查 | 版本串只有 0.4.98；`classes4.dex` 含 `preferIPv4Stack`；`index`/`android` chunk 含 `passport.bilibili.com` 与「网络超时」文案 |
+
+> **0.4.98 修「扫码登录：二维码不可用 / 请求已取消」**：根因是 passport 域名在部分网络下先连不通的 IPv6，原生 connectTimeout 15s 正好等于渲染层总超时 → 请求被 abort、显示「请求已取消」且没有重试。修法：connectTimeout 8s、二维码请求 30s + 12/20/30s 三次重试、buvid 预取最多等 6s、失败明细 + 「检测网络」自查（api / passport 两行）、原生优先 IPv4（详见 [128-修复扫码登录.md](128-修复扫码登录.md)）。
+
+## 上一版产物：`BiliLite-0.4.97-debug.apk`（本机构建）
 
 | 项目 | 值 |
 |---|---|
@@ -443,7 +460,7 @@ apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:androi
 
 ```
 http://127.0.0.1:3080/dl/BiliLite-latest.apk        # ★ 固定名，指向最新版本（软链）
-http://127.0.0.1:3080/dl/BiliLite-0.4.97-debug.apk  # 最新（带版本号）
+http://127.0.0.1:3080/dl/BiliLite-0.4.98-debug.apk  # 最新（带版本号）
 http://127.0.0.1:3080/dl/BiliLite-0.4.19-debug.apk  # 上一版
 http://127.0.0.1:3080/dl/BiliLite-0.4.18-debug.apk  # 上一版
 http://127.0.0.1:3080/dl/BiliLite-0.4.17-debug.apk  # 上一版

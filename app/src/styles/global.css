@@ -223,6 +223,10 @@ textarea {
   color: var(--t1);
   box-shadow: inset 2px 0 0 var(--accent);
 }
+.side-notes {
+  margin: 0 0 10px;
+}
+
 .side-foot {
   margin-top: auto;
   padding: 0 0 4px;
@@ -847,6 +851,60 @@ input[type="range"] {
   color: var(--t2);
   font-size: 13px;
   min-height: 20px;
+}
+/* 本机定制 0.4.98：扫码登录失败时的明细与网络自查 */
+.modal .qr-detail {
+  text-align: center;
+  color: var(--t3);
+  font-size: 11.5px;
+  font-family: var(--mono, ui-monospace, monospace);
+  margin-top: -8px;
+  word-break: break-all;
+}
+.modal .qr-diag {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+.modal .diag-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--t2);
+  font-weight: 600;
+}
+.modal .diag-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.5;
+}
+.modal .diag-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+.modal .diag-dot.ok {
+  background: #34c759;
+}
+.modal .diag-dot.bad {
+  background: #ff5a5f;
+}
+.modal .bad-text {
+  color: #ff8a8d;
+}
+.modal .diag-hint {
+  color: var(--t3);
+  font-size: 11px;
+  line-height: 1.6;
+  border-top: 1px dashed var(--line);
+  padding-top: 6px;
 }
 .toasts {
   position: fixed;
@@ -1963,4 +2021,14 @@ body.has-reminder .page-float {
     width: 100%;
     order: 5;
   }
+}
+
+.user-menu-kbd {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--t3);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 0 4px;
+  line-height: 15px;
 }

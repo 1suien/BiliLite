@@ -30,8 +30,15 @@ export const BASE_HEADERS: Record<string, string> = {
   Origin: 'https://www.bilibili.com',
 }
 
-/** 连接超时 / 读取超时（毫秒）：与原生 OkHttp 的两个超时对应 */
-export const DEFAULT_CONNECT_TIMEOUT = 15000
+/**
+ * 连接超时 / 读取超时（毫秒）：与原生 HttpURLConnection 的两个超时对应。
+ *
+ * 0.4.98：连接超时从 15s 改 8s。安卓上如果 DNS 先返回不通的 IPv6 地址，
+ * 15s 的 connectTimeout 正好等于 request() 的默认总超时（15s），
+ * 结果连接还没走完 fallback 就被 AbortController 掐掉，界面显示「请求已取消」。
+ * 缩短 connectTimeout 后，坏地址会快速失败并换下一个地址。
+ */
+export const DEFAULT_CONNECT_TIMEOUT = 8000
 export const DEFAULT_READ_TIMEOUT = 20000
 
 /** 取消请求时抛的异常（与原实现一致：name = AbortError） */

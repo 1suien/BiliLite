@@ -41,8 +41,10 @@ export const bili: WbiBridge = {
   ping: () => impl().ping(),
   auth: {
     restore: () => impl().auth.restore(),
-    qrGenerate: () => impl().auth.qrGenerate(),
-    qrPoll: (key: string) => impl().auth.qrPoll(key),
+    qrGenerate: (opts?: { timeout?: number }) => impl().auth.qrGenerate(opts),
+    qrPoll: (key: string, opts?: { timeout?: number }) => impl().auth.qrPoll(key, opts),
+    diagnose: () =>
+      impl().auth.diagnose ? impl().auth.diagnose!() : Promise.resolve([]),
     logout: () => impl().auth.logout(),
   },
   home: {
@@ -98,6 +100,20 @@ export const bili: WbiBridge = {
   },
   backup: {
     write: (dir: string, name: string, text: string) => impl().backup.write(dir, name, text),
+  },
+  speech: {
+    speak: (text: string, rate?: number) =>
+      impl().speech
+        ? impl().speech!.speak(text, rate)
+        : Promise.resolve({ ok: false, reason: '当前环境没有原生朗读' }),
+    stop: () => (impl().speech ? impl().speech!.stop() : Promise.resolve()),
+    status: () => (impl().speech ? impl().speech!.status() : Promise.resolve({ ready: false, error: 'unsupported' })),
+    openSettings: () => (impl().speech && impl().speech!.openSettings ? impl().speech!.openSettings!() : Promise.resolve()),
+    engines: () => (impl().speech && impl().speech!.engines ? impl().speech!.engines!() : Promise.resolve({ engines: [] })),
+    selfTest: () =>
+      impl().speech && impl().speech!.selfTest
+        ? impl().speech!.selfTest!()
+        : Promise.resolve({ ok: false, reason: '当前环境没有原生朗读' }),
   },
   local: {
     pickFiles: () => impl().local.pickFiles(),

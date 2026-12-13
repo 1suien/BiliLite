@@ -36,12 +36,22 @@ public class MainActivity extends BridgeActivity {
 
   @Override
   public void onCreate(Bundle savedInstanceState) {
+    // 本机定制 0.4.98：优先 IPv4。
+    // 扫码登录用的 passport.bilibili.com 在部分网络下会先解析到不通的 IPv6 地址，
+    // HttpURLConnection 会一直等到 connectTimeout（以前 15s，正好被渲染层的 15s 总超时掐掉，
+    // 界面显示「请求已取消」）。这里声明优先 IPv4，配合渲染层 8s 的 connectTimeout 快速 fallback。
+    try {
+      System.setProperty("java.net.preferIPv4Stack", "true");
+    } catch (Throwable ignored) {
+    }
     // registerPlugin 必须在 super.onCreate() 之前调用，否则插件不会挂到 Bridge 上
     registerPlugin(PipPlugin.class);
     registerPlugin(ImmersivePlugin.class);
     registerPlugin(ReminderChannelPlugin.class);
     registerPlugin(LocalMediaPlugin.class);
     registerPlugin(UpdatePlugin.class);
+    registerPlugin(PlayerPlugin.class);
+    registerPlugin(SpeechPlugin.class);
     super.onCreate(savedInstanceState);
     applyDesktopUserAgent();
     captureSharedIntent(getIntent());

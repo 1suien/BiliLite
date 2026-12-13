@@ -25,6 +25,7 @@ import {
   homeFeed,
   homePopular,
   logoutSession,
+  authDiagnose,
   qrGenerate,
   qrPoll,
   restoreSession,
@@ -318,7 +319,7 @@ async function getAppVersion(): Promise<string> {
   } catch {
     cachedVersion = ''
   }
-  return cachedVersion || '0.4.97'
+  return cachedVersion || '0.4.98'
 }
 
 // ---------------------------------------------------------------------------
@@ -342,9 +343,11 @@ const handlers: Record<string, Handler> = {
     }
   },
   /** 生成扫码登录二维码 */
-  'auth:qrGenerate': async () => qrGenerate(),
+  'auth:qrGenerate': async ({ timeout }: any) => qrGenerate(timeout),
   /** 轮询扫码状态（成功时已写 cookie + user） */
-  'auth:qrPoll': async ({ qrcodeKey }: any) => qrPoll(qrcodeKey),
+  'auth:qrPoll': async ({ qrcodeKey, timeout }: any) => qrPoll(qrcodeKey, timeout),
+  /** 登录网络诊断（0.4.98） */
+  'auth:diagnose': async () => authDiagnose(),
   /** 退出登录 */
   'auth:logout': async () => logoutSession(),
 
@@ -592,8 +595,10 @@ const bridge: WbiBridge & { invoke: typeof invoke; call: typeof call } = {
 
   auth: {
     restore: () => call('auth:restore'),
-    qrGenerate: () => call('auth:qrGenerate'),
-    qrPoll: (key: string) => call('auth:qrPoll', { qrcodeKey: key }),
+    qrGenerate: (opts?: { timeout?: number }) => call('auth:qrGenerate', { timeout: opts && opts.timeout }),
+    qrPoll: (key: string, opts?: { timeout?: number }) =>
+      call('auth:qrPoll', { qrcodeKey: key, timeout: opts && opts.timeout }),
+    diagnose: () => call('auth:diagnose'),
     logout: () => call('auth:logout'),
   },
 

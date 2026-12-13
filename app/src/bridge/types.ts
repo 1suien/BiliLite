@@ -30,6 +30,14 @@ export interface QrPollResult {
   user?: User | null
 }
 
+/** 登录网络诊断的一行结果（0.4.98 起：扫码登录连不上时给用户看的） */
+export interface AuthDiagnoseRow {
+  name: string
+  ok: boolean
+  ms: number
+  detail: string
+}
+
 export interface RestoreResult {
   loggedIn: boolean
   user: User | null
@@ -107,8 +115,9 @@ export interface WbiBridge {
   ping(): Promise<any>
   auth: {
     restore(): Promise<RestoreResult>
-    qrGenerate(): Promise<QrGenerateResult>
-    qrPoll(key: string): Promise<QrPollResult>
+    qrGenerate(opts?: { timeout?: number }): Promise<QrGenerateResult>
+    qrPoll(key: string, opts?: { timeout?: number }): Promise<QrPollResult>
+    diagnose?(): Promise<AuthDiagnoseRow[]>
     logout(): Promise<any>
   }
   home: {
@@ -162,6 +171,18 @@ export interface WbiBridge {
   }
   backup: {
     write(dir: string, name: string, text: string): Promise<string>
+  }
+  /** 本机定制 0.4.21：原生 TTS 朗读 */
+  speech?: {
+    speak(text: string, rate?: number): Promise<{ ok: boolean; reason?: string; rate?: number }>
+    stop(): Promise<any>
+    status(): Promise<{ ready: boolean; failed?: boolean; engine?: string | null; lang?: string | null; error?: string | null }>
+    /** 打开系统「文字转语音」设置页（0.4.88） */
+    openSettings?(): Promise<any>
+    /** 列出设备上安装的 TTS 引擎（0.4.90 朗读自检） */
+    engines?(): Promise<{ engines: { pkg: string; isDefault: boolean }[] }>
+    /** 逐个引擎试读一句，找出能出声的那个（0.4.90） */
+    selfTest?(): Promise<{ ok: boolean; engine?: string; reason?: string; tried?: any[] }>
   }
   local: {
     pickFiles(): Promise<LocalPickResult>

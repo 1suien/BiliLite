@@ -471,3 +471,16 @@ workflow 幂等：`gh release view <tag>` 已存在时覆盖资产与说明；ta
 - 装上 0.4.97 后，以后每次发新 Release，启动约 6 秒会自己在底部弹出更新条，点「立即更新」即可 App 内下载安装；
 - 细节见 [docs/127-应用内更新修复.md](docs/127-应用内更新修复.md)；
 - Release：[v0.4.97-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.97-restore)
+
+
+## 修复扫码登录（0.4.98，2026-12-13）
+
+用户反馈扫码登录弹窗只有「二维码不可用 / 请求已取消」。根因：`passport.bilibili.com` 在部分网络下先解析到不通的 IPv6，原生 connectTimeout 15s 正好等于渲染层总超时，请求被 abort 成「请求已取消」，而且一次都不重试。
+
+修法：connectTimeout 15s→8s；二维码请求 30s 总超时 + 12/20/30s 三次重试，buvid 预取最多等 6s 不阻塞；失败显示「网络超时（已重试 3 次）」+ 第几次/耗时明细；弹窗里新增「检测网络」自查（分别测 `api.bilibili.com` 与 `passport.bilibili.com`，给判断建议）+「复制信息」；原生 `MainActivity` 声明优先 IPv4。
+
+- APK：`BiliLite-0.4.98-debug.apk`，7,625,187 B，sha256 `370a3b566ed10f4eae5ea498db809df073b64c6ccddfa57ecae93437b4db709f`，versionCode 102 / versionName 0.4.98；
+- 下载：`http://127.0.0.1:3080/dl/BiliLite-0.4.98-debug.apk`（固定名 `.../dl/BiliLite-latest.apk`）；
+- 验收：`tools/browser/check-login98.mjs` 15/15，回归 check-nohome 10/10、check-local19 13/13、check-notespage 23/23、check-update 17/17；
+- 仍失败时点弹窗里的「检测网络」把结果截图发我：只有 passport 红 → 换网络/关 VPN；两个都红 → 平板连不上 B 站；
+- 细节见 [docs/128-修复扫码登录.md](docs/128-修复扫码登录.md)。

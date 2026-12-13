@@ -266,11 +266,57 @@ function applyLoginCookies(url?: string | null): void {
   }
 }
 
-/** 生成登录二维码：还原 `rn()` */
-export async function qrGenerate(): Promise<{ url: string; qrcodeKey: string }> {
-  await getBuvid()
-  const data = await getData<any>(QR_GENERATE_URL)
+/**
+ * 生成登录二维码：还原 `rn()`
+ *
+ * 0.4.98：buvid 预取改成最多等 6s（拿不到就算了，不阻塞二维码），
+ * 二维码请求本身给 30s 总超时（默认 15s 在弱网 / 坏 IPv6 地址上会被误杀）。
+ */
+export async function qrGenerate(timeout = 30000): Promise<{ url: string; qrcodeKey: string }> {
+  try {
+    await Promise.race([getBuvid(), new Promise((r) => setTimeout(r, 6000))])
+  } catch {}
+  const data = await getData<any>(QR_GENERATE_URL, { timeout })
   return { url: data.url, qrcodeKey: data.qrcode_key }
+}
+
+/**
+ * 登录网络诊断（0.4.98）：扫码登录失败时给用户看的自查表。
+ * 只做两件事：能不能连上 B 站普通接口、能不能连上登录（passport）接口。
+ */
+export async function authDiagnose(): Promise<
+  { name: string; ok: boolean; ms: number; detail: string }[]
+> {
+  const rows: { name: string; ok: boolean; ms: number; detail: string }[] = []
+
+  let t0 = Date.now()
+  try {
+    await getData<any>(NAV_URL, { timeout: 10000 })
+    rows.push({ name: 'B 站接口（api.bilibili.com）', ok: true, ms: Date.now() - t0, detail: '能连通' })
+  } catch (e: any) {
+    const notLogin = e && e.biliCode === -101
+    rows.push({
+      name: 'B 站接口（api.bilibili.com）',
+      ok: notLogin,
+      ms: Date.now() - t0,
+      detail: notLogin ? '能连通（未登录）' : e.message || '连不上',
+    })
+  }
+
+  t0 = Date.now()
+  try {
+    await getData<any>(QR_GENERATE_URL, { timeout: 15000 })
+    rows.push({ name: '登录二维码（passport.bilibili.com）', ok: true, ms: Date.now() - t0, detail: '能拿到二维码' })
+  } catch (e: any) {
+    rows.push({
+      name: '登录二维码（passport.bilibili.com）',
+      ok: false,
+      ms: Date.now() - t0,
+      detail: e && e.name === 'AbortError' ? `超时（${Math.round((Date.now() - t0) / 1000)}s）` : e.message || '连不上',
+    })
+  }
+
+  return rows
 }
 
 /**
@@ -278,14 +324,14 @@ export async function qrGenerate(): Promise<{ url: string; qrcodeKey: string }> 
  *
  * 成功后从返回 url 里拿 4 个 Cookie，再调 nav 补用户信息（nav 失败不影响登录）。
  */
-export async function qrPoll(key: string): Promise<{
+export async function qrPoll(key: string, timeout = 20000): Promise<{
   status: 'waiting' | 'scanned' | 'expired' | 'success' | 'error'
   message?: string
   user?: User | null
 }> {
   const res = await request(QR_POLL_URL, {
     params: { qrcode_key: key, source: 'main-fe-header' },
-    timeout: 12000,
+    timeout,
   })
   const payload = res.json || {}
   const data = payload.data || {}

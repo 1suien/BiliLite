@@ -338,10 +338,18 @@ export function createMockBridge(): WbiBridge {
         if (!isLoggedIn()) return { loggedIn: false, user: null }
         return { loggedIn: true, user: MOCK_USER }
       },
-      async qrGenerate() {
+      async qrGenerate(opts?: { timeout?: number }) {
         await delay(150)
         qrPollCount = 0
-        return { url: 'https://passport.bilibili.com/mock/qr?key=mock-key', qrcodeKey: 'mock-key' }
+        const url = `https://passport.bilibili.com/mock/qr?key=mock-key&t=${opts && opts.timeout ? opts.timeout : 0}`
+        return { url, qrcodeKey: 'mock-key' }
+      },
+      async diagnose() {
+        await delay(120)
+        return [
+          { name: 'B 站接口（api.bilibili.com）', ok: true, ms: 86, detail: '能连通（未登录）' },
+          { name: '登录二维码（passport.bilibili.com）', ok: false, ms: 1200, detail: '超时（仅预览里的示例）' },
+        ]
       },
       async qrPoll() {
         await delay(400)
@@ -604,6 +612,23 @@ export function createMockBridge(): WbiBridge {
         }
         console.info('[mock] backup.write:', path, text.length, 'bytes')
         return path
+      },
+    },
+
+    /** 本机定制 0.4.21：浏览器预览里没有原生 TTS，mock 记一下调用即可 */
+    speech: {
+      async speak(text: string, rate = 1) {
+        const w = window as any
+        w.__speechCalls = w.__speechCalls || []
+        w.__speechCalls.push({ text, rate })
+        console.info('[mock] speech.speak:', rate, text)
+        return { ok: true, rate }
+      },
+      async stop() {
+        return true
+      },
+      async status() {
+        return { ready: true, error: null }
       },
     },
 
