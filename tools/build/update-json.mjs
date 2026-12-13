@@ -5,16 +5,22 @@
  * 用法：node tools/build/update-json.mjs [apk文件名] [更新说明…]
  * 默认读仓库根的 BiliLite-latest.apk（软链→最新包），写出仓库根 update.json。
  * 清单会被本机 dsh web 的 /dl 路由直接访问：http://127.0.0.1:3080/dl/update.json
+ *
+ * 0.4.97 起 apk 字段默认写成 GitHub Release 的资产地址（平板/手机都能下），
+ * 加 `--local` 则写回本机 http://127.0.0.1:3080/dl/<文件>（只在这台电脑上有效）。
  */
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { existsSync, readFileSync, statSync, writeFileSync, lstatSync } from 'node:fs'
+import { existsSync, readFileSync, statSync, writeFileSync, lstatSync, realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '../..')
-const argApk = process.argv[2]
-const notes = process.argv.slice(3)
+const args = process.argv.slice(2)
+const LOCAL = args.includes('--local')
+const rest = args.filter((a) => a !== '--local')
+const argApk = rest[0]
+const notes = rest.slice(1)
 
 function findApk() {
   if (argApk) return resolve(ROOT, argApk)
@@ -45,7 +51,8 @@ function readBadging(apk) {
 }
 
 const apk = findApk()
-const real = resolve(apk)
+// 软链要取真实文件（版本号从实体文件名解析；旧版这里对 latest 软链会解析失败）
+const real = existsSync(apk) && lstatSync(apk).isSymbolicLink() ? realpathSync(apk) : resolve(apk)
 const buf = readFileSync(real)
 const sha256 = createHash('sha256').update(buf).digest('hex')
 const name = real.split('/').pop()
@@ -67,10 +74,14 @@ const now = new Date()
 const pad = (n) => String(n).padStart(2, '0')
 const publishedAt = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}+08:00`
 
+const apkUrl = LOCAL
+  ? `http://127.0.0.1:3080/dl/${name}`
+  : `https://github.com/1suien/BiliLite/releases/download/v${versionName}-restore/${name}`
+
 const payload = {
   versionCode,
   versionName,
-  apk: 'http://127.0.0.1:3080/dl/BiliLite-latest.apk',
+  apk: apkUrl,
   sha256,
   size: buf.length,
   publishedAt,

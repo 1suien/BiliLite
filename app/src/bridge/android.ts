@@ -189,6 +189,14 @@ function isNativeMediaPath(path: any): boolean {
   return raw.startsWith('/') || raw.startsWith('file://')
 }
 
+/** 取 Speech 原生插件（懒加载：浏览器预览里没有这个插件） */
+let speechPlugin: any = null
+async function speechEngine(): Promise<any> {
+  const { registerPlugin } = await import('@capacitor/core')
+  if (!speechPlugin) speechPlugin = registerPlugin('Speech')
+  return speechPlugin
+}
+
 /** 取 LocalMedia 原生插件（懒加载：浏览器预览里没有这个插件） */
 let localMediaPlugin: any = null
 async function localMedia(): Promise<any> {
@@ -310,7 +318,7 @@ async function getAppVersion(): Promise<string> {
   } catch {
     cachedVersion = ''
   }
-  return cachedVersion || '0.4.20'
+  return cachedVersion || '0.4.97'
 }
 
 // ---------------------------------------------------------------------------
@@ -437,6 +445,10 @@ const handlers: Record<string, Handler> = {
   },
 
   /** 选择本地视频/音频（多个） */
+  'speech:speak': async ({ text, rate }: any) => (await speechEngine()).speak({ text, rate: rate == null ? 1 : rate }),
+  'speech:stop': async () => (await speechEngine()).stop(),
+  'speech:status': async () => (await speechEngine()).status(),
+
   'local:pickFiles': async () => {
     const files = await pickFilesWithInput({ accept: 'video/*,audio/*', multiple: true })
     return files.length ? { entries: describeFiles(files) } : { canceled: true }
@@ -644,6 +656,16 @@ const bridge: WbiBridge & { invoke: typeof invoke; call: typeof call } = {
 
   backup: {
     write: (dir: string, name: string, text: string) => call('backup:write', { dir, name, text }),
+  },
+
+  speech: {
+    /** 朗读一段文字（原生 TTS，0.4.21）；返回 { ok, reason? } */
+    speak: (text: string, rate = 1) => call('speech:speak', { text, rate }),
+    stop: () => call('speech:stop'),
+    status: () => call('speech:status'),
+    openSettings: () => call('speech:openSettings'),
+    engines: () => call('speech:engines'),
+    selfTest: () => call('speech:selfTest'),
   },
 
   local: {

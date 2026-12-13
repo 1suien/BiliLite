@@ -68,7 +68,8 @@ public class UpdatePlugin extends Plugin {
           conn = (HttpURLConnection) new URL(url).openConnection();
           conn.setConnectTimeout(5000);
           conn.setReadTimeout(8000);
-          conn.setRequestProperty("Accept", "application/json");
+          conn.setRequestProperty("Accept", "application/json, application/vnd.github+json");
+          conn.setRequestProperty("User-Agent", "BiliLite-Android");
           conn.setInstanceFollowRedirects(true);
           int code = conn.getResponseCode();
           if (code != 200) {
@@ -78,20 +79,10 @@ public class UpdatePlugin extends Plugin {
           InputStream in = conn.getInputStream();
           String body = readAll(in);
           in.close();
-          JSONObject json = new JSONObject(body);
+          // 0.4.97：不在这里解析，把正文交给 JS（同时支持本机 update.json 与 GitHub Releases API 两种格式）
           JSObject res = new JSObject();
-          res.put("versionCode", json.optInt("versionCode", 0));
-          res.put("versionName", json.optString("versionName", ""));
-          res.put("apk", json.optString("apk", ""));
-          res.put("sha256", json.optString("sha256", ""));
-          res.put("size", json.optLong("size", 0));
-          res.put("publishedAt", json.optString("publishedAt", ""));
-          org.json.JSONArray notes = json.optJSONArray("notes");
-          if (notes != null) {
-            com.getcapacitor.JSArray arr = new com.getcapacitor.JSArray();
-            for (int i = 0; i < notes.length(); i++) arr.put(notes.optString(i, ""));
-            res.put("notes", arr);
-          }
+          res.put("url", url);
+          res.put("body", body);
           call.resolve(res);
         } catch (Exception e) {
           call.reject("检查更新失败：" + e.getMessage());
@@ -121,6 +112,7 @@ public class UpdatePlugin extends Plugin {
           conn.setConnectTimeout(8000);
           conn.setReadTimeout(30000);
           conn.setInstanceFollowRedirects(true);
+          conn.setRequestProperty("User-Agent", "BiliLite-Android");
           int code = conn.getResponseCode();
           if (code != 200) {
             call.reject("下载失败：HTTP " + code);

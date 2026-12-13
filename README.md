@@ -445,3 +445,29 @@ workflow 幂等：`gh release view <tag>` 已存在时覆盖资产与说明；ta
 - 验收：`tools/browser/check-notespage.mjs` 23/23 通过（`check-nohome` 10/10、`check-local19` 13/13 回归）；
 - 细节见 [docs/125-修笔记页.md](docs/125-修笔记页.md)；
 - 已发布 Release：[v0.4.95-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.95-restore)（资产 `BiliLite-0.4.95-debug.apk`，7,634,036 B，sha256 `9308c64c26b0072e7ff3964a285a901902df32f8ce017411ad2b7e5f5303d84d`）。
+
+
+## 删除成就系统（0.4.96，2026-12-13）
+
+按用户「删除成就」的要求**彻底删除**了成就：学习页顶部的等级/成就条、成就页与 `/achievements` 路由、`stores/achievements.ts`、XP 等级（青铜…荣耀王者）、徽章与勋章墙、五个 XP 触发点（专注 / 每日打卡 / 习惯打卡 / 写笔记 / 看完视频）全部移除；Dexie 升到 `version(16)`，`xpEvents` / `badges` / `medals` 三张表随升级 drop。
+
+- APK：`BiliLite-0.4.96-debug.apk`，7,622,051 B，sha256 `b4bebc337de68fd19ef2426ec99b9f22e7efd928a9a0696ee2d68584600e0663`，versionCode 100 / versionName 0.4.96；
+- 下载：`http://127.0.0.1:3080/dl/BiliLite-0.4.96-debug.apk`（固定名 `.../dl/BiliLite-latest.apk` 指向本版）；
+- 升级提示：旧 XP / 徽章 / 勋章数据会在升级后清空，其他数据（进度 / 笔记 / 习惯 / 专注记录 / 收藏等）不受影响；
+- 验收：`tools/browser/check-noach.mjs` 13/13 通过（`check-nohome` 10/10、`check-local19` 13/13、`check-notespage` 23/23 回归）；
+- 细节见 [docs/126-删除成就.md](docs/126-删除成就.md)；
+- 目前只在本地出包，还没发 GitHub Release。
+
+
+## 修复应用内无法更新（0.4.97，2026-12-13）
+
+用户反馈「应用内无法更新」。根因三条：默认更新源写的是 `http://127.0.0.1:3080/dl/update.json`（平板上 127.0.0.1 指向平板自己，必然连不上，失败后还被 24 小时频控挡住）；仓库 `update.json` 停在 0.4.92；清单里的 apk 地址同样是 127.0.0.1，下载也失败。
+
+修法：默认更新源改成 **GitHub Releases API**（`api.github.com/repos/1suien/BiliLite/releases/latest`）；原生 `UpdatePlugin.check()` 只返回正文（补 `User-Agent`/`Accept`），解析统一到 `app/src/utils/updateParse.ts`，同时支持 GitHub 与 update.json 两种清单、按版本号数字段比较；设置页和底部更新条加「网页下载」兜底；`update.json` 的 apk 字段默认写 GitHub 资产地址。
+
+- APK：`BiliLite-0.4.97-debug.apk`，7,623,258 B，sha256 `00a575c6a445c86c9cfcbfd10988b2de462d9bba19cbf1f2d468c372f4133669`，versionCode 101 / versionName 0.4.97；
+- 下载：`http://127.0.0.1:3080/dl/BiliLite-0.4.97-debug.apk`（固定名 `.../dl/BiliLite-latest.apk`）；
+- 验收：解析单测 28/28、`tools/browser/check-update.mjs` 17/17，回归 check-noach 13/13、check-nohome 10/10、check-local19 13/13、check-notespage 23/23；
+- 装上 0.4.97 后，以后每次发新 Release，启动约 6 秒会自己在底部弹出更新条，点「立即更新」即可 App 内下载安装；
+- 细节见 [docs/127-应用内更新修复.md](docs/127-应用内更新修复.md)；
+- Release：[v0.4.97-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.97-restore)

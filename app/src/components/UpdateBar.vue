@@ -5,7 +5,8 @@
  * - 点「立即更新」→ 原生下载（进度）+ sha256 校验 + 拉起系统安装器
  */
 import { computed } from 'vue'
-import { useUpdateStore } from '@/stores/update'
+import { bili } from '@/bridge'
+import { RELEASE_PAGE, useUpdateStore } from '@/stores/update'
 
 const st = useUpdateStore()
 
@@ -45,6 +46,9 @@ const progressText = computed(() => {
     </div>
     <template v-else>
       <button class="btn sm primary" @click="st.downloadAndInstall()">立即更新</button>
+      <button class="btn sm ghost" title="打不开时去网页下载" @click="bili.sys.openExternal(RELEASE_PAGE).catch(() => {})">
+        网页下载
+      </button>
       <button class="btn sm ghost" @click="st.later()">稍后</button>
       <button class="btn sm ghost" title="这个版本不再提示" @click="st.skip()">忽略此版本</button>
     </template>

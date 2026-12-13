@@ -1,12 +1,12 @@
 {
-  "versionCode": 70,
-  "versionName": "0.4.66",
-  "apk": "http://127.0.0.1:3080/dl/BiliLite-latest.apk",
-  "sha256": "77f0fdd983e871e8b311f9c81022b06f1cfeb25597fc164d4acb0bee19a06ae5",
-  "size": 4214005,
-  "publishedAt": "2026-11-10T08:40:00+08:00",
+  "versionCode": 101,
+  "versionName": "0.4.97",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.97-restore/BiliLite-0.4.97-debug.apk",
+  "sha256": "00a575c6a445c86c9cfcbfd10988b2de462d9bba19cbf1f2d468c372f4133669",
+  "size": 7623258,
+  "publishedAt": "2026-12-13T05:38:52+08:00",
   "notes": [
-    "软件内更新：启动静默检查 + 底部更新条 + 应用内下载安装（sha256 校验）",
-    "设置页「关于」可手动检查、切换更新源"
+    "应用内更新修复：默认源改 GitHub Releases，检查/下载/安装全链路可用",
+    "支持 GitHub 与 update.json 两种清单，失败有网页下载兜底"
   ]
 }

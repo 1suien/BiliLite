@@ -14,7 +14,7 @@ import { ACCENTS, useSettingsStore } from '@/stores/settings'
 import { nativeNotifySupported, openReminderChannelSettings, testReminderNotification } from '@/bridge/notify'
 import { useAuthStore } from '@/stores/auth'
 import { useLearnStore } from '@/stores/learn'
-import { useUpdateStore } from '@/stores/update'
+import { RELEASE_PAGE, useUpdateStore } from '@/stores/update'
 import { useUiStore } from '@/stores/ui'
 import { applyBackup, applyBackupPrefs, collectBackup, describeBackup, normalizePayload } from '@/utils/backup'
 
@@ -73,7 +73,6 @@ async function loadOverview() {
               focus: '专注',
               habits: '习惯',
               habitLogs: '习惯记录',
-              slots: '课表',
               collect: '收藏',
               books: '书籍',
               marks: '标记',
@@ -93,6 +92,13 @@ const version = ref('')
 /** 软件内更新（0.4.66） */
 const upd = useUpdateStore()
 const sourceInput = ref(upd.source)
+
+/** 开屏展示时机（本机 0.4.69） */
+const SPLASH_MODES = [
+  { key: 'every', label: '每次进入' },
+  { key: 'cold', label: '仅冷启动' },
+  { key: 'off', label: '关闭' },
+] as const
 
 /** 强调色预设列表：{ key, label, dark, light } */
 const accentList = Object.keys(ACCENTS).map((key) => ({ key, ...ACCENTS[key] }))
@@ -172,7 +178,7 @@ async function exportBackup() {
   }
   busy.value = true
   try {
-    // 本机 0.4.61：全量备份（全部表 + 设置 + 番茄 + 课表状态，不含登录态）
+    // 本机 0.4.61：全量备份（全部表 + 设置 + 番茄，不含登录态）
     const payload = await collectBackup({
       version: DATA_VERSION,
       settings: conf.value as any,
@@ -338,14 +344,13 @@ async function onImportFile(e: Event) {
             focus: '专注',
             habits: '习惯',
             habitLogs: '习惯记录',
-            slots: '课表',
             collect: '收藏',
             books: '书籍',
           } as Record<string, string>
         )[name] || name
       return `${label} +${n}`
     })
-    // 强制重读缓存，再刷新页面让课表/专注/习惯都按新数据重画
+    // 强制重读缓存，再刷新页面让专注/习惯都按新数据重画
     await learn.init(true).catch(() => {})
     ui.ok(
       parts.length
@@ -484,6 +489,23 @@ onMounted(() => {
           点色板换预设；也可以直接填 6 位十六进制色值（如 #7fd68a）改成自定义色。
         </p>
       </div>
+      <div class="field">
+        <label>开屏展示</label>
+        <div class="row" style="gap: 8px; flex-wrap: wrap">
+          <button
+            v-for="m in SPLASH_MODES"
+            :key="m.key"
+            class="chip"
+            :class="{ on: (conf.splashMode || 'every') === m.key }"
+            @click="settings.patch({ splashMode: m.key })"
+          >
+            {{ m.label }}
+          </button>
+        </div>
+        <p class="hint">
+          开屏是最少 2 秒的那张「It's never too late to learn」，点击/按键可跳过；「每次进入」在从后台回来（离开 ≥ 60 秒）时也会展示。
+        </p>
+      </div>
     </section>
 
     <section class="panel" style="margin-bottom: 16px">
@@ -589,7 +611,7 @@ onMounted(() => {
             <Icon v-else name="down" :size="14" /> 导出全部数据
           </button>
           <span class="hint">
-            内容：全部表（进度 / 笔记 / 专注 / 习惯 / 课表 / 收藏 …）+ 设置 + 番茄 + 课表状态，不含登录态
+            内容：全部表（进度 / 笔记 / 专注 / 习惯 / 收藏 …）+ 设置 + 番茄，不含登录态
           </span>
         </div>
       </div>
@@ -659,7 +681,7 @@ onMounted(() => {
           </span>
           <button v-if="upd.latest" class="btn sm ghost" @click="upd.visible = true">查看更新</button>
         </div>
-        <div class="row" style="gap: 8px; margin-top: 10px; align-items: center">
+        <div class="row" style="grid-column: 2; gap: 8px; margin-top: 10px; align-items: center">
           <button class="btn sm" :class="{ primary: upd.auto }" @click="upd.setAuto(!upd.auto)">
             {{ upd.auto ? '自动检查：开' : '自动检查：关' }}
           </button>
@@ -667,7 +689,17 @@ onMounted(() => {
           <button class="btn sm" @click="saveSource">保存地址</button>
         </div>
         <p class="hint">
-          当前版本 v{{ upd.current || version || '—' }}。启动 8 秒后自动检查（每 24 小时最多一次），发现新版本时底部会出现更新条；下载完成后拉起系统安装器覆盖安装，数据保留。
+          默认更新源是 GitHub Releases（`api.github.com/repos/1suien/BiliLite/releases/latest`），平板连网就能查到；
+          也可以改成任意本机清单地址（`.../dl/update.json`）。检查失败时点下面按钮直接去网页下载安装。
+        </p>
+        <div class="row" style="grid-column: 2; gap: 8px; margin-top: 8px; flex-wrap: wrap">
+          <button class="btn sm ghost" @click="bili.sys.openExternal(RELEASE_PAGE).catch(() => {})">
+            在浏览器打开下载页
+          </button>
+          <button class="btn sm ghost" @click="upd.check(true)">重新检查</button>
+        </div>
+        <p v-if="upd.error" class="hint" style="color: var(--danger)">上次检查失败：{{ upd.error }}</p>
+        <p class="hint">
         </p>
       </div>
       <p class="hint" style="line-height: 1.8">

@@ -1,10 +1,44 @@
 # 09 生成可安装 APK（2026-10-25 实测通过）
 
-本工程的源码**已经真正构建出可安装的 debug APK**。当前产物是 0.4.95（2026-12-10 为「修复笔记页」第二十三次出包），0.4.94 / 0.4.20 / 0.4.19 / 0.4.18 / 0.4.17 / 0.4.16 / 0.4.15 / 0.4.14 / 0.4.13 / 0.4.12 / 0.4.11 / 0.4.10 / 0.4.9 / 0.4.8 / 0.4.7 / 0.4.6 / 0.4.5 / 0.4.4 / 0.4.3 的历史出包记录保留在下面。
+本工程的源码**已经真正构建出可安装的 debug APK**。当前产物是 0.4.97（2026-12-13 为「修复应用内更新」第二十五次出包），0.4.96 / 0.4.95 / 0.4.94 / 0.4.20 / 0.4.19 / 0.4.18 / 0.4.17 / 0.4.16 / 0.4.15 / 0.4.14 / 0.4.13 / 0.4.12 / 0.4.11 / 0.4.10 / 0.4.9 / 0.4.8 / 0.4.7 / 0.4.6 / 0.4.5 / 0.4.4 / 0.4.3 的历史出包记录保留在下面。
 
-> 0.4.94 已发 Release：[v0.4.94-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.94-restore)（资产 `BiliLite-0.4.94-debug.apk`，7,646,577 B，sha256 `9424d84e…`）。0.4.95 也已发 Release：[v0.4.95-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.95-restore)（资产 `BiliLite-0.4.95-debug.apk`，7,634,036 B，sha256 `9308c64c…`）。0.4.92 / 0.4.20 / 0.4.19 / 0.4.18 / 0.4.17 / 0.4.16 / 0.4.15 / 0.4.14 / 0.4.13 / 0.4.12 目前只在本地出包，**还没发 GitHub Release**。上一个已发布版本：[v0.4.11-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.11-restore)（资产 `BiliLite-0.4.11-debug.apk`，4,105,236 B，sha256 `36210b14…`）。上一版 [v0.4.10-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.10-restore)（4,105,161 B，sha256 `ff69103d…`）、[v0.4.9-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.9-restore)（4,105,445 B，sha256 `37e15de5…`）、[v0.4.8-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.8-restore)（4,108,755 B，sha256 `bb61006c…`）保留。
+> 0.4.94 已发 Release：[v0.4.94-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.94-restore)（资产 `BiliLite-0.4.94-debug.apk`，7,646,577 B，sha256 `9424d84e…`）。0.4.95 也已发 Release：[v0.4.95-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.95-restore)（资产 `BiliLite-0.4.95-debug.apk`，7,634,036 B，sha256 `9308c64c…`）。**0.4.97 已发 Release：[v0.4.97-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.97-restore)（资产 `BiliLite-0.4.97-debug.apk`，7,623,258 B，sha256 `00a575c6…`）。** 0.4.96 目前只在本地出包，还没发 Release。0.4.92 / 0.4.20 / 0.4.19 / 0.4.18 / 0.4.17 / 0.4.16 / 0.4.15 / 0.4.14 / 0.4.13 / 0.4.12 目前只在本地出包，**还没发 GitHub Release**。上一个已发布版本：[v0.4.11-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.11-restore)（资产 `BiliLite-0.4.11-debug.apk`，4,105,236 B，sha256 `36210b14…`）。上一版 [v0.4.10-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.10-restore)（4,105,161 B，sha256 `ff69103d…`）、[v0.4.9-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.9-restore)（4,105,445 B，sha256 `37e15de5…`）、[v0.4.8-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.8-restore)（4,108,755 B，sha256 `bb61006c…`）保留。
 
-## 当前产物：`BiliLite-0.4.95-debug.apk`（本机构建）
+## 当前产物：`BiliLite-0.4.97-debug.apk`（本机构建）
+
+| 项目 | 值 |
+|---|---|
+| 文件 | `BiliLite-0.4.97-debug.apk` |
+| 大小 | 7,623,258 B |
+| SHA-256 | `00a575c6a445c86c9cfcbfd10988b2de462d9bba19cbf1f2d468c372f4133669` |
+| versionCode / versionName | `101` / `0.4.97` |
+| minSdk / targetSdk / compileSdk | 22 / 34 / 34 |
+| 签名 | debug，v1 + v2 通过（v3 false） |
+| 构建 | `clean assembleDebug` 47s（302 tasks / 251 executed）；又一次 clean 45s，sha256 完全相同（可复现） |
+| 下载 | `http://127.0.0.1:3080/dl/BiliLite-0.4.97-debug.apk`（固定名 `.../dl/BiliLite-latest.apk`，指向本版） |
+| 校验 | `aapt2 dump badging` = versionCode 101 / versionName 0.4.97 / minSdk 22 / target 34；`apksigner verify` v1+v2 通过；`zipalign -c -p 4` 通过；APK 内 `assets/public` 与 `app/dist` 一致 |
+| 包内抽查 | 版本串只有 0.4.97；`SettingsView`/`index` chunk 里含 `api.github.com/repos/1suien`（新的默认更新源） |
+
+> **0.4.97 修「应用内无法更新」**：默认更新源从 `127.0.0.1:3080/dl/update.json` 改为 GitHub Releases API，原生 `check()` 只回正文、解析统一在 `app/src/utils/updateParse.ts`（同时支持 GitHub 与 update.json 两种清单），设置页/更新条加了「网页下载」兜底（详见 [127-应用内更新修复.md](127-应用内更新修复.md)）。
+
+## 上一版产物：`BiliLite-0.4.96-debug.apk`（本机构建）
+
+| 项目 | 值 |
+|---|---|
+| 文件 | `BiliLite-0.4.96-debug.apk` |
+| 大小 | 7,622,051 B |
+| SHA-256 | `b4bebc337de68fd19ef2426ec99b9f22e7efd928a9a0696ee2d68584600e0663` |
+| versionCode / versionName | `100` / `0.4.96` |
+| minSdk / targetSdk / compileSdk | 22 / 34 / 34 |
+| 签名 | debug，v1 + v2 通过（v3 false） |
+| 构建 | `clean assembleDebug` 1m44s（302 tasks / 251 executed）；又一次 clean 54s，sha256 完全相同（可复现） |
+| 下载 | `http://127.0.0.1:3080/dl/BiliLite-0.4.96-debug.apk`（固定名 `.../dl/BiliLite-latest.apk`，指向本版） |
+| 校验 | `aapt2 dump badging` = package com.bililite.app / versionCode 100 / versionName 0.4.96 / minSdk 22 / target 34；`apksigner verify` v1+v2 通过；`zipalign -c -p 4` 通过；APK 内 `assets/public` 与 `app/dist` 一致（只多 cordova.js / cordova_plugins.js） |
+| 包内抽查 | 版本串只有 0.4.96；不再有 `AchievementsView-*.js` chunk；全部 JS 里没有「青铜/铂金/勋章墙/徽章」等成就文案 |
+
+> **0.4.96 是删除成就系统的版本**（用户 2026-12-13 要求彻底删除）：学习页顶部等级/成就条、成就页与 `/achievements` 路由、XP 等级、徽章与勋章、五个 XP 触发点全部移除，Dexie `version(16)` drop `xpEvents` / `badges` / `medals` 三张表（详见 [126-删除成就.md](126-删除成就.md)）。
+
+## 上一版产物：`BiliLite-0.4.95-debug.apk`（本机构建）
 
 | 项目 | 值 |
 |---|---|
@@ -409,7 +443,7 @@ apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:androi
 
 ```
 http://127.0.0.1:3080/dl/BiliLite-latest.apk        # ★ 固定名，指向最新版本（软链）
-http://127.0.0.1:3080/dl/BiliLite-0.4.95-debug.apk  # 最新（带版本号）
+http://127.0.0.1:3080/dl/BiliLite-0.4.97-debug.apk  # 最新（带版本号）
 http://127.0.0.1:3080/dl/BiliLite-0.4.19-debug.apk  # 上一版
 http://127.0.0.1:3080/dl/BiliLite-0.4.18-debug.apk  # 上一版
 http://127.0.0.1:3080/dl/BiliLite-0.4.17-debug.apk  # 上一版
