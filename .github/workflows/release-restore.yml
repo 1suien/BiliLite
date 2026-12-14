@@ -66,7 +66,8 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "release $TAG 已存在 -> 覆盖资产与说明"
             gh release upload "$TAG" "./$APK" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$NOTES"
+            # 删过 tag 的 release 会被 GitHub 变成 draft，这里确保发布出来
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$NOTES" --draft=false
           else
             gh release create "$TAG" "./$APK" \
               --repo "$GITHUB_REPOSITORY" \
