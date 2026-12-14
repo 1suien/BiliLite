@@ -271,12 +271,31 @@ let startupRetryTimer: any = null
 let retryTimer: any = null
 let cdnRetries = 0
 
-/* 0.4.99：网络慢时自动降清晰度（连续缓冲 3 次 + 稳定播放中） */
+/* 0.4.99/0.4.100：网络慢时自动降清晰度（单次缓冲持续 >2.5s 才算卡住，90s 内卡 2 次就降档） */
 let stallTimes: number[] = []
 let autoDowngrades = 0
 let lastAutoDownAt = 0
-const AUTO_DOWN_WINDOW = 45000
+let waitTimer: any = null
+const STALL_MIN_MS = 2500
+const STALL_WINDOW = 90000
+const STALL_COUNT = 2
 const AUTO_DOWN_GAP = 20000
+
+function clearWaitTimer() {
+  if (waitTimer) {
+    clearTimeout(waitTimer)
+    waitTimer = null
+  }
+}
+
+/** 进入缓冲：持续卡住超过 2.5 秒才算一次「卡顿」 */
+function noteWaiting() {
+  clearWaitTimer()
+  waitTimer = window.setTimeout(() => {
+    waitTimer = null
+    noteStall()
+  }, STALL_MIN_MS)
+}
 
 function noteStall() {
   if (autoDowngrades >= 2) return
@@ -284,9 +303,9 @@ function noteStall() {
   if (!el || el.paused || el.currentTime < 1) return
   const now = Date.now()
   if (now - lastAutoDownAt < AUTO_DOWN_GAP) return
-  stallTimes = stallTimes.filter((t) => now - t <= AUTO_DOWN_WINDOW)
+  stallTimes = stallTimes.filter((t) => now - t <= STALL_WINDOW)
   stallTimes.push(now)
-  if (stallTimes.length >= 3) {
+  if (stallTimes.length >= STALL_COUNT) {
     stallTimes = []
     void autoLowerQuality()
   }
@@ -295,7 +314,10 @@ function noteStall() {
 /** 自动降到下一档清晰度（从当前播放位置续播） */
 async function autoLowerQuality() {
   const cur = Number(playurlQuality.value) || Number(settings.settings.defaultQuality) || 80
-  const next = nextLowerQuality(cur, Array.isArray((playurl.value as any)?.acceptQuality) ? (playurl.value as any).acceptQuality : [])
+  const avail: number[] = Array.isArray((playurl.value as any)?.acceptQuality) ? (playurl.value as any).acceptQuality : []
+  let next = nextLowerQuality(cur, avail)
+  // 当前高于 720P 时直接跳到 720P（1080P+ → 720P 一步到位，别在 1080P 与 1080P+ 之间磨蹭）
+  if (cur > 64 && next > 64 && (!avail.length || avail.includes(64))) next = 64
   if (!next || next === cur) return false
   const at = videoEl.value?.currentTime || 0
   autoDowngrades += 1
@@ -1265,8 +1287,11 @@ async function loadPlayurl(manual?: any) {
         playing.value = s === 'playing'
         if (s === 'waiting') {
           status.value = '缓冲中…'
-          noteStall()
-        } else if (s === 'playing') status.value = ''
+          noteWaiting()
+        } else if (s === 'playing') {
+          status.value = ''
+          clearWaitTimer()
+        }
         else if (s === 'paused' && message) status.value = message
       },
       onEnded: onEnded,
@@ -1844,6 +1869,7 @@ async function selectQuality(qn: number) {
   if (qn === playurlQuality.value || !player) return
   stallTimes = []
   autoDowngrades = 0
+  clearWaitTimer()
   const at = videoEl.value?.currentTime || 0
   playurlQuality.value = qn
   status.value = `切换到 ${qualityName(qn)}…`

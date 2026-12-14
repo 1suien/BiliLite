@@ -497,3 +497,9 @@ workflow 幂等：`gh release view <tag>` 已存在时覆盖资产与说明；ta
 验收：`tools/build/test-quality.mjs` 17/17、`tools/browser/check-play99.mjs` 8/8（模拟连续缓冲 → 自动降到 720P 且续播），回归 check-login98 15/15、check-update 17/17、check-nohome 10/10、check-local19 13/13、check-notespage 23/23。
 
 APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7991f8ffd8dea486863cb317acecbedb8ba51952590`，versionCode 103 / versionName 0.4.99；下载 `http://127.0.0.1:3080/dl/BiliLite-0.4.99-debug.apk`。细节见 [docs/129-播放卡顿优化.md](docs/129-播放卡顿优化.md)。
+
+## 播放卡顿优化加强（0.4.100）
+
+- 用户反馈（12/14）：同一网络下 **480P 能流畅播放、1080P/1080P+ 一直缓冲** → 判定为带宽不足（诊断行约 0.1 MB/s ≈ 0.8 Mbps，1080P 需 3–6 Mbps）。
+- 0.4.100 把自动降档改激进：单次缓冲**持续超过 2.5 秒**才算一次卡顿；**90 秒内卡 2 次**就自动降档；当前高于 720P 时**直接一步降到 720P**（不在 1080P+ / 1080P 之间磨蹭）；降档从当前进度续播，并把降下来的清晰度写进默认值（下一个视频直接用）。
+- APK：`BiliLite-0.4.100-debug.apk`，7,625,948 B，sha256 `3166c3510c931abed66e235c7398209902e102b5c67f511c47d11cbfe77adfcb`，versionCode 104 / 0.4.100。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`。详见 [docs/130-播放卡顿优化2.md](docs/130-播放卡顿优化2.md)。

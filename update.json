@@ -1,12 +1,12 @@
 {
-  "versionCode": 103,
-  "versionName": "0.4.99",
-  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.99-restore/BiliLite-0.4.99-debug.apk",
-  "sha256": "e0f4497144212c0df009c7991f8ffd8dea486863cb317acecbedb8ba51952590",
-  "size": 7625822,
-  "publishedAt": "2026-12-14T02:47:15+08:00",
+  "versionCode": 104,
+  "versionName": "0.4.100",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.100-restore/BiliLite-0.4.100-debug.apk",
+  "sha256": "3166c3510c931abed66e235c7398209902e102b5c67f511c47d11cbfe77adfcb",
+  "size": 7625948,
+  "publishedAt": "2026-12-14T03:39:55+08:00",
   "notes": [
-    "播放卡顿优化：连续缓冲自动降清晰度，接口超时自动重试，起播小分片",
-    "修扫码登录（二维码超时重试 + 网络检测 + 优先 IPv4）"
+    "播放卡顿优化加强：缓冲超 2.5 秒算一次卡顿，90 秒内 2 次就自动降档",
+    "高清直接一步降到 720P，降档后新视频沿用较低默认清晰度"
   ]
 }

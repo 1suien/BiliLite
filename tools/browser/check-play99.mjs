@@ -2,11 +2,11 @@
 /**
  * 浏览器验收：播放卡顿自动降档（0.4.99）
  *
- * 用 canvas + MediaRecorder 造一段能真播的 webm 直链顶替 mock:// 拉流，
+ * 用 canvas + MediaRecorder 造一段 15 秒、能真播的 webm 直链顶替 mock:// 拉流，
  * 然后在 <video> 上连续派发 waiting 事件，模拟「网络慢、反复缓冲」：
  *   1. 起播正常；
  *   2. 初始清晰度是 1080P；
- *   3. 连续 3 次缓冲 → 自动降到 720P（提示 + 清晰度 chip 变化）；
+ *   3. 连续 2 次「缓冲持续 2.5 秒以上」→ 自动降到 720P（提示 + 清晰度 chip 变化）；
  *   4. 降档后仍在播放、进度不回退到 0；
  *   5. 手动选清晰度会清掉自动降档计数；
  *   6. 无真实 console error。
@@ -93,7 +93,7 @@ const INIT = () => {
     }
     const stopped = new Promise((r) => (rec.onstop = r))
     rec.start()
-    await new Promise((r) => setTimeout(r, 8000))
+    await new Promise((r) => setTimeout(r, 15000))
     rec.stop()
     clearInterval(timer)
     await stopped
@@ -172,7 +172,7 @@ async function main() {
         v.dispatchEvent(new Event('waiting'))
         return true
       })
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 2; i++) {
       const ok = await fireWaiting()
       if (!ok) {
         // 视频若因缓冲事件变 paused，先恢复播放再派发
@@ -180,7 +180,8 @@ async function main() {
         await wait(300)
         await fireWaiting()
       }
-      await wait(250)
+      // 0.4.100：单次缓冲持续超过 2.5 秒才算卡住，这里等 2.7 秒让定时器触发
+      await wait(2700)
     }
 
     // 等自动降档提示 + 清晰度 chip 变化
