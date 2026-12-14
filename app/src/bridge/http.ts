@@ -238,7 +238,7 @@ export interface RequestOptions {
   params?: Record<string, any> | null
   headers?: Record<string, string>
   body?: any
-  /** 超时（毫秒），默认 15s */
+  /** 超时（毫秒），默认 20s；GET 超时会自动重试一次（0.4.99） */
   timeout?: number
   signal?: AbortSignal
 }
@@ -261,42 +261,69 @@ export interface RequestResult {
  * 响应文本尝试 JSON.parse，失败则 json = null（由调用方决定怎么办）。
  */
 export async function request(url: string, opts: RequestOptions = {}): Promise<RequestResult> {
-  const { method = 'GET', params, headers = {}, body, timeout = 15000, signal } = opts
+  const { method = 'GET', params, headers = {}, body, timeout = 20000, signal } = opts
 
   const fullUrl = buildUrl(url, params)
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeout)
 
-  // 调用方也可能传 signal（如弹幕批量取消），两者任一触发都取消
-  if (signal) {
-    if (signal.aborted) controller.abort()
-    else signal.addEventListener('abort', () => controller.abort(), { once: true })
-  }
+  // 0.4.99：GET 请求超时/网络错误自动重试一次。
+  // 平板上 B 站接口偶发「请求已取消」（其实是本层 20s 总超时），
+  // 一次重试就能救回大部分抖动；POST 等非幂等请求不重试。
+  const attempts = method.toUpperCase() === 'GET' ? 2 : 1
+  let lastError: any = null
 
-  try {
-    const cookie = cookieHeader()
-    const res = await fetchImpl(fullUrl, {
-      method,
-      headers: { ...BASE_HEADERS, ...(cookie ? { Cookie: cookie } : {}), ...headers },
-      body,
-      redirect: 'follow',
-      signal: controller.signal,
-    })
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    const controller = new AbortController()
+    let timedOut = false
+    const timer = setTimeout(() => {
+      timedOut = true
+      controller.abort()
+    }, timeout)
 
-    persistSetCookies(res)
-
-    const text = await res.text()
-    let json: any = null
-    try {
-      json = JSON.parse(text)
-    } catch {
-      json = null
+    if (signal) {
+      if (signal.aborted) {
+        clearTimeout(timer)
+        controller.abort()
+      } else signal.addEventListener('abort', () => controller.abort(), { once: true })
     }
 
-    return { ok: res.ok, status: res.status, json, text, url: fullUrl }
-  } finally {
-    clearTimeout(timer)
+    try {
+      const cookie = cookieHeader()
+      const res = await fetchImpl(fullUrl, {
+        method,
+        headers: { ...BASE_HEADERS, ...(cookie ? { Cookie: cookie } : {}), ...headers },
+        body,
+        redirect: 'follow',
+        signal: controller.signal,
+      })
+
+      persistSetCookies(res)
+
+      const text = await res.text()
+      let json: any = null
+      try {
+        json = JSON.parse(text)
+      } catch {
+        json = null
+      }
+
+      return { ok: res.ok, status: res.status, json, text, url: fullUrl }
+    } catch (e: any) {
+      lastError = e
+      // 调用方主动取消：不重试，直接把取消抛回去
+      if (signal && signal.aborted) throw e
+      const isNetworkAbort =
+        timedOut ||
+        (e && e.name === 'AbortError') ||
+        (e && /Failed to fetch|NetworkError|net::ERR|无法连接|连接被拒|timeout/i.test(String(e.message || '')))
+      if (!isNetworkAbort || attempt >= attempts) throw e
+      // 重试前等 600ms，避免立刻又撞上同一节点
+      await new Promise((r) => setTimeout(r, 600))
+    } finally {
+      clearTimeout(timer)
+    }
   }
+
+  throw lastError || new Error('请求失败')
 }
 
 /** 失败时附加的标记（与原实现一致，渲染层靠这两个字段分流） */

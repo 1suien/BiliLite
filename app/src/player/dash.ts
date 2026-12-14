@@ -99,6 +99,8 @@ export interface DashStat {
   tPlay: number
   /** 线路空闲超时换线的次数 */
   retries: number
+  /** 因元素报错/长时间暂停后「恢复播放」的次数（本机 0.4.70） */
+  resumes: number
   /** append 次数 / append 总耗时（定位 MSE 慢） */
   appends: number
   appendMs: number
@@ -126,6 +128,8 @@ export interface DashPlayer {
   /* ---- 可选扩展（VideoView 用；MiniPlayer 不需要） ---- */
   setMuted?(muted: boolean): void
   setDurationHint?(sec: number): void
+  /** 当前播放点之后的缓冲秒数（0.4.70 恢复诊断用） */
+  bufferedAhead?(): number
   readonly stat?: DashStat
 }
 
@@ -137,6 +141,8 @@ const PROBE_BYTES = 65536
 const BUFFER_AHEAD = 45
 /** 视频攒批大小 / 音频攒批大小 */
 const VIDEO_CHUNK = 512 * 1024
+/** 0.4.99：起播阶段（已 appended < 4MB）用更小的分片，慢网也能更快出首帧 */
+const VIDEO_CHUNK_START = 192 * 1024
 const AUDIO_CHUNK = 128 * 1024
 /** 攒批最长等待（毫秒），到点强制 append */
 const FLUSH_MS = 300
@@ -511,6 +517,8 @@ class DashKernel implements DashPlayer {
   private pendingSeek: number | null = null
   private recovering = false
   private recoveries = 0
+  /** 用户主动暂停（与「缓冲断了」区分；本机 0.4.70） */
+  private userPaused = false
   /** 进行中的请求（destroy 时全部 abort） */
   private aborts = new Set<AbortController>()
   /** 是否退化成「从 0 顺序拉」 */
@@ -537,6 +545,7 @@ class DashKernel implements DashPlayer {
     playError: '',
     tPlay: 0,
     retries: 0,
+    resumes: 0,
     appends: 0,
     appendMs: 0,
     host: '',
@@ -670,6 +679,7 @@ class DashKernel implements DashPlayer {
       playError: '',
       tPlay: 0,
       retries: 0,
+      resumes: 0,
       appends: 0,
       appendMs: 0,
       host: '',
@@ -900,7 +910,7 @@ class DashKernel implements DashPlayer {
 
   /** 有数据就试着播一下：不改变用户意图，只负责「别卡在缓冲态」 */
   private kickPlay() {
-    if (!this.wasPlaying || this.destroyed) return
+    if (!this.wasPlaying || this.userPaused || this.destroyed) return
     const el = this.video
     if (!el || !el.paused) return
     try {
@@ -976,6 +986,9 @@ class DashKernel implements DashPlayer {
     }
     this.recoveries += 1
     this.recovering = true
+    if (this.stat) this.stat.resumes += 1
+    // 恢复期间别让用户以为卡死（0.4.70）
+    this.hooks.onState?.('waiting', this.recoveries <= 1 ? '正在恢复播放…' : '正在重新加载…')
     const payload = this.payload
     const at = Math.floor(this.video ? this.video.currentTime : 0)
     const wasPlaying = this.wasPlaying
@@ -1204,7 +1217,12 @@ class DashKernel implements DashPlayer {
 
         const reader = res.body.getReader()
         let got = 0
-        const chunkLimit = kind === 'video' ? VIDEO_CHUNK : AUDIO_CHUNK
+        const chunkLimit = () =>
+          kind === 'video'
+            ? this.stat.vBytes < 4 * 1024 * 1024
+              ? VIDEO_CHUNK_START
+              : VIDEO_CHUNK
+            : AUDIO_CHUNK
         let pending: Uint8Array[] = []
         let pendingBytes = 0
         let pendingSince = 0
@@ -1271,7 +1289,7 @@ class DashKernel implements DashPlayer {
           got += value.byteLength
           reads += 1
           // 攒够一批 / 首批 / 超过 300ms 就 append
-          if (reads === 1 || pendingBytes >= chunkLimit || Date.now() - pendingSince >= FLUSH_MS) {
+          if (reads === 1 || pendingBytes >= chunkLimit() || Date.now() - pendingSince >= FLUSH_MS) {
             if (!(await flush())) return appended
             lastDataAt = Date.now()
           }
@@ -1585,12 +1603,41 @@ class DashKernel implements DashPlayer {
 
   play() {
     this.wasPlaying = true
-    return this.video.play().catch(() => {})
+    this.userPaused = false
+    const el = this.video
+    if (!el) return
+    // 长时间暂停/切后台后元素经常报一个错（解码器被回收）：
+    // 直接静默从当前位置恢复，不要弹「重新获取播放地址」卡片（0.4.70）
+    if (el.error && !this.recovering && !this.restarting) {
+      this.recoverFromElementError('resume').catch(() => {})
+      return
+    }
+    el.play().catch(() => {
+      if (this.wasPlaying && !this.destroyed) this.ensurePlaying(this.gen).catch(() => {})
+    })
   }
 
   pause() {
+    this.userPaused = true
     this.wasPlaying = false
-    this.video.pause()
+    try {
+      this.video.pause()
+    } catch {}
+  }
+
+  /** 当前播放点之后还有多少秒缓冲（0.4.70） */
+  bufferedAhead(): number {
+    const el = this.video
+    if (!el) return 0
+    try {
+      const b = el.buffered
+      for (let i = 0; i < b.length; i++) {
+        if (b.start(i) <= el.currentTime + 0.5 && b.end(i) > el.currentTime) {
+          return Math.max(0, b.end(i) - el.currentTime)
+        }
+      }
+    } catch {}
+    return 0
   }
 
   /** 请求跳转（0.4.34）：防抖 + 串行化，点击/拖动/键盘统一入口 */

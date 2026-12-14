@@ -1,12 +1,12 @@
 {
-  "versionCode": 101,
-  "versionName": "0.4.97",
-  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.97-restore/BiliLite-0.4.97-debug.apk",
-  "sha256": "00a575c6a445c86c9cfcbfd10988b2de462d9bba19cbf1f2d468c372f4133669",
-  "size": 7623258,
-  "publishedAt": "2026-12-13T05:38:52+08:00",
+  "versionCode": 103,
+  "versionName": "0.4.99",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.99-restore/BiliLite-0.4.99-debug.apk",
+  "sha256": "e0f4497144212c0df009c7991f8ffd8dea486863cb317acecbedb8ba51952590",
+  "size": 7625822,
+  "publishedAt": "2026-12-14T02:47:15+08:00",
   "notes": [
-    "应用内更新修复：默认源改 GitHub Releases，检查/下载/安装全链路可用",
-    "支持 GitHub 与 update.json 两种清单，失败有网页下载兜底"
+    "播放卡顿优化：连续缓冲自动降清晰度，接口超时自动重试，起播小分片",
+    "修扫码登录（二维码超时重试 + 网络检测 + 优先 IPv4）"
   ]
 }

@@ -24,7 +24,7 @@ import PartList from '@/components/PartList.vue'
 import CollectModal from '@/components/CollectModal.vue'
 import { bili } from '@/bridge'
 import { createDashPlayer, type DashPlayer } from '@/player/dash'
-import { qualityName, sortQualities } from '@/player/quality'
+import { nextLowerQuality, qualityName, sortQualities } from '@/player/quality'
 import { formatClock, formatCount, formatDateTime, parseSec } from '@/utils/format'
 import { db, listLocalSubs, putLocalSub, removeLocalSub } from '@/db'
 import { useLearnStore } from '@/stores/learn'
@@ -34,6 +34,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
 import { useMiniStore } from '@/stores/mini'
+import { nativePlayer } from '@/plugins/nativePlayer'
 import type { CommentItem, SubtitleCue, SubtitleTrack, VideoDetail, VideoPage } from '@/types'
 
 const route = useRoute()
@@ -263,9 +264,61 @@ let firstFrameMs = 0
 const showPlayMask = ref(false)
 let playMaskTimer: any = null
 let slowHintTimer: any = null
+/** 起播看门狗（0.4.73）：6 秒没画面 → 重取地址；再 4 秒 → 切可定位单文件流 */
+let startupTimer: any = null
+let startupRetryTimer: any = null
 /** 线路失败自动换线路（重试）计时与次数（本机 0.4.33） */
 let retryTimer: any = null
 let cdnRetries = 0
+
+/* 0.4.99：网络慢时自动降清晰度（连续缓冲 3 次 + 稳定播放中） */
+let stallTimes: number[] = []
+let autoDowngrades = 0
+let lastAutoDownAt = 0
+const AUTO_DOWN_WINDOW = 45000
+const AUTO_DOWN_GAP = 20000
+
+function noteStall() {
+  if (autoDowngrades >= 2) return
+  const el = videoEl.value
+  if (!el || el.paused || el.currentTime < 1) return
+  const now = Date.now()
+  if (now - lastAutoDownAt < AUTO_DOWN_GAP) return
+  stallTimes = stallTimes.filter((t) => now - t <= AUTO_DOWN_WINDOW)
+  stallTimes.push(now)
+  if (stallTimes.length >= 3) {
+    stallTimes = []
+    void autoLowerQuality()
+  }
+}
+
+/** 自动降到下一档清晰度（从当前播放位置续播） */
+async function autoLowerQuality() {
+  const cur = Number(playurlQuality.value) || Number(settings.settings.defaultQuality) || 80
+  const next = nextLowerQuality(cur, Array.isArray((playurl.value as any)?.acceptQuality) ? (playurl.value as any).acceptQuality : [])
+  if (!next || next === cur) return false
+  const at = videoEl.value?.currentTime || 0
+  autoDowngrades += 1
+  lastAutoDownAt = Date.now()
+  playurlQuality.value = next
+  settings.patch({ defaultQuality: next })
+  status.value = `网络较慢，正在自动降到 ${qualityName(next)}…`
+  try {
+    const data = await bili.video.playurl(bvid.value, cid.value, next)
+    playurl.value = data
+    await player?.load(data, {
+      startTime: at,
+      volume: volume.value,
+      muted: muted.value,
+      autoplay: true,
+      durationHint: duration.value,
+    })
+    ui.ok(`网络较慢，已自动降到 ${qualityName(next)}（可在清晰度里改回）`)
+  } catch (e: any) {
+    status.value = ''
+  }
+  return true
+}
 
 /** 安卓端才显示那行性能信息 */
 const isAndroid =
@@ -284,6 +337,9 @@ function updatePerf() {
   if (st && st.tPlay) parts.push(`播放 ${(st.tPlay / 1000).toFixed(1)}s`)
   if (st && st.playError) parts.push(`播放错误 ${st.playError}`)
   if (firstFrameMs) parts.push(`首帧 ${(firstFrameMs / 1000).toFixed(1)}s`)
+  if (st && st.resumes) parts.push(`恢复 ${st.resumes}次`)
+  const ahead = player && typeof (player as any).bufferedAhead === 'function' ? (player as any).bufferedAhead() : 0
+  if (ahead > 0) parts.push(`缓冲 ${ahead.toFixed(1)}s`)
   if (st && st.retries) parts.push(`换线 ${st.retries}次`)
   if (st && st.appends) parts.push(`append ${st.appends}次/${(st.appendMs / 1000).toFixed(1)}s`)
   if (st && st.host) {
@@ -326,6 +382,56 @@ const collectOpen = ref(false)
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2]
 /** 当前倍速 */
 const rate = ref(1)
+/** 原生播放器可用（安卓 APK 里为 true；浏览器预览为 false） */
+const nativeAvailable = !!nativePlayer()
+
+/** 从当前 playurl 里挑一对能交给 ExoPlayer 的视频/音频地址（AVC 优先，其次 HEVC/AV1） */
+function nativeSource(): { videoUrl: string; audioUrl: string } | null {
+  const p = playurl.value
+  if (!p) return null
+  if (!p.videos || !p.videos.length) {
+    return p.url ? { videoUrl: p.url, audioUrl: '' } : null
+  }
+  const all = p.videos.slice().sort((a, b) => b.id - a.id)
+  const avc = all.filter((t) => /^avc1/i.test(String(t.codecs || '')))
+  const want = trackQuality.value || p.quality || 0
+  const pool = avc.length ? avc : all
+  const v = pool.find((t) => t.id === want) || pool[0] || all[0]
+  const a = (p.audios || []).slice().sort((x, y) => Number(y.bandwidth || 0) - Number(x.bandwidth || 0))[0]
+  return { videoUrl: v.baseUrl, audioUrl: a ? a.baseUrl : '' }
+}
+
+/** 用原生 ExoPlayer 全屏播放（本机 0.4.72）；退出后把网页进度挪回原位 */
+/** 用原生 ExoPlayer 全屏播放（本机 0.4.72） */
+async function openNativePlayer() {
+  const nat = nativePlayer()
+  if (!nat) return
+  const src = nativeSource()
+  if (!src) {
+    ui.err('还拿不到播放地址，稍等一下再试')
+    return
+  }
+  const el = videoEl.value
+  const at = Math.max(0, (el && Number.isFinite(el.currentTime) && el.currentTime) || current.value || 0)
+  const wasPlaying = !!el && !el.paused
+  try {
+    player?.pause()
+  } catch {}
+  try {
+    const res = await nat.open({
+      videoUrl: src.videoUrl,
+      audioUrl: src.audioUrl,
+      title: video.value.title || '',
+      at,
+      rate: rate.value || 1,
+    })
+    const pos = Number(res && res.position) || 0
+    if (pos > 3 && Math.abs(pos - at) > 2) requestSeekTo(pos)
+    if (wasPlaying) ui.ok('已回到网页播放，点 ▶ 继续')
+  } catch (e: any) {
+    ui.err('原生播放失败：' + String((e && e.message) || e))
+  }
+}
 /** 倍速菜单 */
 const rateMenu = ref(false)
 /** 字幕菜单 */
@@ -1051,6 +1157,8 @@ let stallRetries = 0
 
 /** 高清线路都拉不动时，降到 720P 再取一次地址 */
 async function retryLowerQuality() {
+  stallTimes = []
+  autoDowngrades = 0
   settings.patch({ defaultQuality: 64 })
   stallRetries = 0
   cdnRetries = 0
@@ -1075,6 +1183,7 @@ async function loadPlayurl(manual?: any) {
     clearTimeout(slowHintTimer)
     slowHintTimer = null
   }
+  clearStartupWatchdog()
   const qn = Number(settings.settings.defaultQuality) || 80
   status.value = '正在获取播放地址…'
   errorText.value = ''
@@ -1091,6 +1200,10 @@ async function loadPlayurl(manual?: any) {
     mini.close()
     if (at > 0.5) resumeOverride = at
     status.value = ''
+  } else {
+    // 0.4.73：从小窗回跳时先普通起播、出首帧再 seek（避免冷启动深定位卡死）
+    const miniAt = mini.takeResumeAt()
+    if (miniAt > 0.5) resumeOverride = miniAt
   }
   ;(window as any).__playLog = { source: 'online', bvid: bvid.value, cid: String(cid.value) }
 
@@ -1150,8 +1263,10 @@ async function loadPlayurl(manual?: any) {
       },
       onState: (s, message) => {
         playing.value = s === 'playing'
-        if (s === 'waiting') status.value = '缓冲中…'
-        else if (s === 'playing') status.value = ''
+        if (s === 'waiting') {
+          status.value = '缓冲中…'
+          noteStall()
+        } else if (s === 'playing') status.value = ''
         else if (s === 'paused' && message) status.value = message
       },
       onEnded: onEnded,
@@ -1182,6 +1297,7 @@ async function loadPlayurl(manual?: any) {
     cdnRetries = 0
     startTimers()
     updatePerf()
+    startStartupWatchdog(start)
     // 起播慢时给个人话提示（数据其实早到了，多半是没播起来）
     // 起播 2.5 秒还没动、但数据已经可播 → 直接盖大按钮（比小字显眼）
     if (playMaskTimer) clearTimeout(playMaskTimer)
@@ -1232,7 +1348,7 @@ function destroyPlayer() {
   localSubKey.value = ''
 }
 
-/** 缩到小窗播放 */
+/** 缩到右下角小窗播放（本机 0.4.76：取消系统画中画，恢复自绘小窗） */
 function toMini() {
   const el = videoEl.value
   const at =
@@ -1301,7 +1417,6 @@ function autoMiniOnLeave() {
     startTime: at,
     paused: true,
   })
-  ui.toast('视频已缩到右下角小圆圈并暂停，点圆圈回来继续看')
 }
 
 /** 自动打卡（累计看满 300 秒且设置里开了 autoCheckin） */
@@ -1356,7 +1471,10 @@ function startTimers() {
         duration: total,
         completed: total > 0 && at / total > 0.95,
       })
-      .then(() => {})
+      .then(() => {
+        if (total > 0 && at / total > 0.95) {
+        }
+      })
       .catch((e: any) => console.error('[learn] 进度保存失败', (e && e.message) || e))
   }, 5000)
 }
@@ -1480,6 +1598,38 @@ function onDirectTime() {
  * 切到单文件流（playurl 的 fnval=1 / durl）：该流支持 HTTP Range，跳哪都快。
  * 只在「线路没有索引、顺拉超时」时触发（见 DashPlayerHooks.onSlowSeek）。
  */
+/** 起播看门狗：6 秒还没画面 → 重新取一次播放地址；再 4 秒不行 → 切可定位单文件流 */
+function clearStartupWatchdog() {
+  if (startupTimer) {
+    clearTimeout(startupTimer)
+    startupTimer = null
+  }
+  if (startupRetryTimer) {
+    clearTimeout(startupRetryTimer)
+    startupRetryTimer = null
+  }
+}
+
+function startStartupWatchdog(at: number) {
+  clearStartupWatchdog()
+  startupTimer = setTimeout(() => {
+    startupTimer = null
+    const el = videoEl.value
+    if (firstFrameMs || errorText.value) return
+    if (el && !el.paused) return
+    status.value = '这条线路卡住了，正在重新取播放地址…'
+    void loadPlayurl()
+    startupRetryTimer = setTimeout(() => {
+      startupRetryTimer = null
+      const el2 = videoEl.value
+      if (firstFrameMs || errorText.value) return
+      if (el2 && !el2.paused) return
+      status.value = '这样还是卡，正在切可定位流…'
+      void switchToDirect(at > 3 ? at : 0)
+    }, 4200)
+  }, 6000)
+}
+
 async function switchToDirect(sec: number) {
   if (directMode.value || directLoading.value) return
   if (!bili.video.downloadUrl) return
@@ -1692,6 +1842,8 @@ async function selectQuality(qn: number) {
     return
   }
   if (qn === playurlQuality.value || !player) return
+  stallTimes = []
+  autoDowngrades = 0
   const at = videoEl.value?.currentTime || 0
   playurlQuality.value = qn
   status.value = `切换到 ${qualityName(qn)}…`
@@ -1755,7 +1907,16 @@ async function saveNote() {
   const text = noteText.value.trim()
   if (!text) return
   const sec = videoEl.value ? Math.floor(videoEl.value.currentTime || 0) : 0
-  await db.notes.add({ bvid: bvid.value, cid: cid.value as any, sec, text, at: Date.now() } as any)
+  const noteId = await db.notes.add({
+    bvid: bvid.value,
+    cid: cid.value as any,
+    sec,
+    text,
+    at: Date.now(),
+    title: String(video.value.title || ''),
+    page: pageIndex.value + 1,
+    duration: Number(video.value.duration || 0),
+  } as any)
   noteText.value = ''
   await loadNotes()
   ui.ok('笔记已保存')
@@ -1818,6 +1979,7 @@ watch(
 // 开播时记录首帧时间，并开始自动隐藏控制条
 watch(playing, (val) => {
   if (val) {
+    clearStartupWatchdog()
     if (showPlayMask.value) showPlayMask.value = false
     if (isAndroid && addrStart && !firstFrameMs) {
       firstFrameMs = performance.now() - addrStart
@@ -2192,6 +2354,14 @@ onBeforeUnmount(() => {
             <Icon name="book" :size="14" /> 学习面板
           </RouterLink>
           <button
+            v-if="nativeAvailable"
+            class="btn sm"
+            title="用手机原生播放器全屏播放：起播快、跳转准、暂停不重载"
+            @click="openNativePlayer"
+          >
+            <Icon name="play" :size="14" /> 原生播放
+          </button>
+          <button
             v-if="miniHere"
             class="btn sm primary mini-entry"
             title="正在小窗播放：点一下收回本页继续看"
@@ -2202,7 +2372,7 @@ onBeforeUnmount(() => {
           <button
             v-else
             class="btn sm mini-entry"
-            title="小窗播放：视频缩成右下角的小圆圈，点圆圈回到本页继续看"
+            title="小窗播放：视频缩成右下角小窗，点它回到本页继续看"
             @click="toMini"
           >
             <Icon name="pip" :size="16" />

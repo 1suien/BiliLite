@@ -38,3 +38,26 @@ export function qualityName(qn: number | string, fallback?: string): string {
 export function sortQualities(list: number[] = []): number[] {
   return [...list].sort((a, b) => QUALITY_ORDER.indexOf(a) - QUALITY_ORDER.indexOf(b))
 }
+
+/** 常规清晰度阶梯（从高到低），用于「网络慢自动降档」 */
+export const QUALITY_LADDER: number[] = [127, 126, 125, 120, 116, 112, 100, 80, 74, 64, 32, 16, 6]
+
+/** 自动降档优先用的「标准档」阶梯：跳过 60fps / 智能修复等变体，降一档就是真的降码率 */
+export const DOWNGRADE_LADDER: number[] = [127, 126, 125, 120, 116, 112, 100, 80, 64, 32, 16, 6]
+
+/**
+ * 选出比当前清晰度低的下一档。
+ *
+ * @param current 当前 qn
+ * @param available 服务端返回的 accept_quality（为空时用 QUALITY_LADDER 兜底）
+ * @returns 下一档 qn；已经是最低档（或没有更低档）时返回 current
+ */
+export function nextLowerQuality(current: number, available: number[] = []): number {
+  const cur = Number(current) || 0
+  const pool = (available.length ? sortQualities(available) : DOWNGRADE_LADDER).filter(
+    (q) => Number.isFinite(q) && q > 0,
+  )
+  // 已按从高到低排序：第一个比 cur 小的就是「最接近的低一档」
+  const lower = pool.find((q) => q < cur)
+  return lower == null ? cur : lower
+}

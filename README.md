@@ -484,3 +484,16 @@ workflow 幂等：`gh release view <tag>` 已存在时覆盖资产与说明；ta
 - 验收：`tools/browser/check-login98.mjs` 15/15，回归 check-nohome 10/10、check-local19 13/13、check-notespage 23/23、check-update 17/17；
 - 仍失败时点弹窗里的「检测网络」把结果截图发我：只有 passport 红 → 换网络/关 VPN；两个都红 → 平板连不上 B 站；
 - 细节见 [docs/128-修复扫码登录.md](docs/128-修复扫码登录.md)。
+
+
+## 播放卡顿优化（0.4.99，2026-12-14）
+
+用户平板播放频繁「缓冲中…」，诊断行显示 `0.1 MB/s`（约 0.8 Mbps，1080P 需要 3–6 Mbps），同网络下 UP 主页也报「请求已取消」。0.4.99 做三件事：
+
+- **网络慢自动降档**：播放中连续 3 次缓冲（45 秒窗口）→ 自动降到下一档清晰度并从当前进度续播（1080P→720P→480P，每页最多 2 次，手动切档会重置）；
+- **接口超时重试**：`request()` 默认超时 15s→20s，**GET 超时/网络错误自动重试 1 次**（调用方主动取消不重试）；
+- **起播小分片**：DASH 起播阶段（已缓冲 <4MB）分片 512KB→192KB，慢网也能更快出首帧。
+
+验收：`tools/build/test-quality.mjs` 17/17、`tools/browser/check-play99.mjs` 8/8（模拟连续缓冲 → 自动降到 720P 且续播），回归 check-login98 15/15、check-update 17/17、check-nohome 10/10、check-local19 13/13、check-notespage 23/23。
+
+APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7991f8ffd8dea486863cb317acecbedb8ba51952590`，versionCode 103 / versionName 0.4.99；下载 `http://127.0.0.1:3080/dl/BiliLite-0.4.99-debug.apk`。细节见 [docs/129-播放卡顿优化.md](docs/129-播放卡顿优化.md)。
