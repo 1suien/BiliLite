@@ -100,6 +100,12 @@ export const bili: WbiBridge = {
   },
   backup: {
     write: (dir: string, name: string, text: string) => impl().backup.write(dir, name, text),
+    savePublic: (name: string, text: string) =>
+      impl().backup.savePublic
+        ? impl().backup.savePublic!(name, text)
+        : impl().backup.write('downloads', name, text).then((path) => ({ path })),
+    listPublic: () => (impl().backup.listPublic ? impl().backup.listPublic!() : Promise.resolve({ items: [] })),
+    deletePublic: (name: string) => (impl().backup.deletePublic ? impl().backup.deletePublic!(name) : Promise.resolve(false)),
   },
   speech: {
     speak: (text: string, rate?: number) =>

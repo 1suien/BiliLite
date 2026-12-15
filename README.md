@@ -523,3 +523,13 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - 学习页大圆环右上角新增「番茄钟 / 正计时」切换；侧栏番茄钟卡片右上角新增展开箭头，展开后是**完整控制区**：模式、目标下拉、专注/休息时长（1~180）、开始/结束、全屏按钮、重置；计时中不能切模式/改时长/换目标。
 - 验收：`tools/browser/check-countup.mjs` 37/37（含用 `page.clock` 快进验证 30 秒门槛与 `completed=true, timer='countup'` 记录）、`check-sidepomo.mjs` 23/23；回归 check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-update 17/17、check-play99 8/8。
 - APK：`BiliLite-0.4.103-debug.apk`，7,631,545 B，sha256 `2a46e1768ca4a5c1bfe60074d22750e48eeee7cacecbff33ce2ad37a116019a9`，versionCode 107 / 0.4.103。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.103-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.103-restore)。详见 [docs/133-番茄钟正计时与侧栏全功能.md](docs/133-番茄钟正计时与侧栏全功能.md)。
+
+## 全部数据备份（0.4.104）
+
+- 用户 12/14 先问「软件数据备份方案」→ 看完后说「全部数据备份」，按推荐方案做了三层：
+  - **L1 本机自动快照**：每天首次打开 App / 手动「立即备份」/ 导入前 / 恢复前自动拍一份（全表 + 设置 + 番茄），保留 **7 份**；设置 → 数据 →「本机自动备份」可看到时间/原因/条数/大小并「恢复」（恢复会二次确认并先自动拍当前数据）。
+  - **L2 修好导出/导入**：备份补上 `noteFolders` / `noteDocs` / `quoteFavs` 三张表，`schema` 升 3（旧备份仍可导）；导入先**预览**每类条数，再选**合并（推荐）**或**覆盖**（覆盖会把备份里没有的表也清空、设置/番茄整体替换）；合并时同主键取较新者、`daily` 取大、笔记与名句收藏去重追加、设置只补缺失键；版本号改用当前 App 版本。
+  - **L3a 可见副本**：每天自动备份/手动备份时顺带往 `下载/BiliLite/` 写一份 `bililite-backup-v0.4.104-<时间>.json`（原生 `BackupStore` 插件走 MediaStore，保留 14 份）；安卓「导出全部数据」优先写到这里，失败回退「保存到」面板。
+- 不备份：B 站登录态；本地视频**文件本体**（只存清单，恢复后可能需重新导入文件）。
+- 验收：`tools/browser/check-backup.mjs` 46/46；回归 check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-countup 37/37、check-sidepomo 23/23、check-update 17/17、check-play99 8/8、check-login98 15/15、check-noach 13/13。
+- APK：`BiliLite-0.4.104-debug.apk`，7,640,484 B，sha256 `a464f1c8b117cd364c25b879fe7d44f0ef9f9d267bc692b48c1e3d0e7fec1ac7`，versionCode 108 / 0.4.104。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.104-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.104-restore)。详见 [docs/134-全部数据备份.md](docs/134-全部数据备份.md)。

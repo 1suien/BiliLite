@@ -198,6 +198,14 @@ async function speechEngine(): Promise<any> {
   return speechPlugin
 }
 
+/** 取 BackupStore 原生插件（懒加载：浏览器预览里没有这个插件；本机 0.4.104 写完就续用） */
+let backupStorePlugin: any = null
+async function backupStore(): Promise<any> {
+  const { registerPlugin } = await import('@capacitor/core')
+  if (!backupStorePlugin) backupStorePlugin = registerPlugin('BackupStore')
+  return backupStorePlugin
+}
+
 /** 取 LocalMedia 原生插件（懒加载：浏览器预览里没有这个插件） */
 let localMediaPlugin: any = null
 async function localMedia(): Promise<any> {
@@ -319,7 +327,7 @@ async function getAppVersion(): Promise<string> {
   } catch {
     cachedVersion = ''
   }
-  return cachedVersion || '0.4.103'
+  return cachedVersion || '0.4.104'
 }
 
 // ---------------------------------------------------------------------------
@@ -502,6 +510,47 @@ const handlers: Record<string, Handler> = {
   },
 
   /** 写 JSON 备份：先 Documents，失败退 Cache，然后弹「保存到」面板 */
+  /** 本机 0.4.104：写到系统「下载/BiliLite/」可见目录（MediaStore；旧系统直接写公共下载目录） */
+  'backup:savePublic': async ({ name, text }: any) => {
+    const fileName = String(name || `bililite-backup-${Date.now()}.json`)
+    try {
+      const plugin = await backupStore()
+      const res = await plugin.savePublic({ name: fileName, text: String(text ?? '') })
+      return { path: (res && res.path) || `Download/BiliLite/${fileName}`, name: fileName }
+    } catch (e: any) {
+      // 原生插件不可用 / 写入失败：退到应用缓存，至少不丢这次备份
+      const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem')
+      await Filesystem.writeFile({
+        path: fileName,
+        data: String(text ?? ''),
+        directory: Directory.Cache,
+        encoding: Encoding.UTF8,
+        recursive: true,
+      }).catch(() => {})
+      return { path: `应用缓存/${fileName}`, name: fileName, error: String(e && e.message ? e.message : e) }
+    }
+  },
+
+  'backup:listPublic': async () => {
+    try {
+      const plugin = await backupStore()
+      const res = await plugin.listPublic()
+      return { items: (res && res.items) || [] }
+    } catch {
+      return { items: [] }
+    }
+  },
+
+  'backup:deletePublic': async ({ name }: any) => {
+    try {
+      const plugin = await backupStore()
+      const r: any = await plugin.deletePublic({ name: String(name || '') })
+      return r === true || !!(r && r.ok)
+    } catch {
+      return false
+    }
+  },
+
   'backup:write': async ({ name, text }: any) => {
     const fileName = name || `bililite-${Date.now()}.json`
     const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem')
@@ -661,6 +710,9 @@ const bridge: WbiBridge & { invoke: typeof invoke; call: typeof call } = {
 
   backup: {
     write: (dir: string, name: string, text: string) => call('backup:write', { dir, name, text }),
+    savePublic: (name: string, text: string) => call('backup:savePublic', { name, text }),
+    listPublic: () => call('backup:listPublic', {}),
+    deletePublic: (name: string) => call('backup:deletePublic', { name }),
   },
 
   speech: {

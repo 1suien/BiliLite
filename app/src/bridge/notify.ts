@@ -2,7 +2,7 @@
  * 系统通知（本机定制 0.4.13，0.4.14 换默认提示音）
  *
  * 应用内已经有右下角提醒卡片（components/ReminderCards.vue），但卡片只在应用前台时能看到。
- * 这里再用 `@capacitor/local-notifications` 把「专注目标 / 习惯 / 课表」的每日提醒交给系统：
+ * 这里再用 `@capacitor/local-notifications` 把「专注目标 / 习惯」的每日提醒交给系统：
  * 到点由 Android 的 AlarmManager 唤醒并弹通知（应用在后台/切走时也能看到，带提示音），
  * 点通知直接跳到对应页面。
  *
@@ -26,7 +26,7 @@ export interface NativeReminderItem {
   body: string
   /** 点通知后要跳的 hash 路由，如 `/learn`、`/habit?h=3`、`/video/BVxxx` */
   path?: string
-  /** 一次性提醒（课表用）：给了日期就只在那一时刻响一次；不给就是每天重复 */
+  /** 一次性提醒：给了日期就只在那一时刻响一次；不给就是每天重复 */
   date?: { year: number; month: number; day: number }
 }
 
@@ -68,7 +68,7 @@ export async function ensureNativeNotify(): Promise<string> {
         await LocalNotifications.createChannel({
           id: CHANNEL_ID,
           name: '到点提醒',
-          description: '专注目标 / 习惯打卡 / 课表的到点提醒',
+          description: '专注目标 / 习惯打卡的到点提醒',
           importance: 4,
           visibility: 1,
           vibration: true,

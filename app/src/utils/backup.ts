@@ -1,7 +1,7 @@
 /**
  * 全量备份（本机 0.4.61）
  *
- * 备份范围：Dexie 的全部业务表 + 设置 + 番茄设置 + 课表当天状态。
+ * 备份范围：Dexie 的全部业务表 + 设置 + 番茄设置。
  * 不包含登录态（cookie / token）：换机重新扫码即可，避免备份文件泄露账号。
  * 旧版备份（只有 progress / daily / notes / shelf 四类、平铺在顶层）仍可导入。
  */
@@ -26,10 +26,11 @@ export const BACKUP_TABLES = [
   'focus',
   'habits',
   'habitLogs',
-  'slots',
-  'courses',
   'subs',
   'locals',
+  'noteFolders',
+  'noteDocs',
+  'quoteFavs',
 ] as const
 
 export type BackupTableName = (typeof BACKUP_TABLES)[number]
@@ -53,18 +54,18 @@ export const BACKUP_LABELS: Record<string, string> = {
   focus: '专注记录',
   habits: '习惯',
   habitLogs: '习惯记录',
-  slots: '课表时段',
-  courses: '旧课表',
   subs: '本地字幕',
   locals: '本地视频',
+  noteFolders: '笔记文件夹',
+  noteDocs: '独立笔记',
+  quoteFavs: '名句收藏',
 }
 
 const LS_POMODORO = 'study-bili-pomodoro'
-const LS_SLOT_STATUS = 'study-bili-slot-status'
 
 export interface BackupPayload {
   app: 'study-bili'
-  schema: 2
+  schema: 2 | 3
   version: string
   exportedAt: string
   user?: { mid: number; uname: string } | null
@@ -72,7 +73,6 @@ export interface BackupPayload {
   prefs: {
     settings?: Record<string, any>
     pomodoro?: Record<string, any>
-    slotStatus?: Record<string, any>
   }
   meta: { counts: Record<string, number>; bytes: number }
 }
@@ -107,12 +107,10 @@ export async function collectBackup(opts: {
   }
   const pomodoro = readLS(LS_POMODORO)
   if (pomodoro) prefs.pomodoro = pomodoro
-  const slotStatus = readLS(LS_SLOT_STATUS)
-  if (slotStatus) prefs.slotStatus = slotStatus
 
   const payload: BackupPayload = {
     app: 'study-bili',
-    schema: 2,
+    schema: 3,
     version: opts.version,
     exportedAt: new Date().toISOString(),
     user: opts.user || null,
@@ -164,7 +162,6 @@ export function describeBackup(payload: any): {
   const prefsKeys: string[] = []
   if (prefs.settings && Object.keys(prefs.settings).length) prefsKeys.push('设置')
   if (prefs.pomodoro) prefsKeys.push('番茄设置')
-  if (prefs.slotStatus) prefsKeys.push('课表状态')
   const total = rows.reduce((sum, r) => sum + r.count, 0)
   return { schema, rows, total, prefs: prefsKeys, hasData: rows.length > 0 || prefsKeys.length > 0 }
 }
@@ -210,6 +207,23 @@ async function mergeTable(name: string, rows: any[], mode: 'merge' | 'replace'):
       addedNotes++
     }
     return addedNotes
+  }
+  if (name === 'quoteFavs') {
+    // 名句收藏：按 quoteId 去重（主键是自增 id，不能直接按 id 合并）
+    const exist = await table.toArray()
+    const seen = new Set(exist.map((q: any) => String(q.quoteId || '')))
+    let addedFavs = 0
+    for (const row of rows) {
+      if (!row || !row.quoteId) continue
+      const key = String(row.quoteId)
+      if (seen.has(key)) continue
+      const copy: any = { ...row }
+      delete copy.id
+      await table.add(copy)
+      seen.add(key)
+      addedFavs++
+    }
+    return addedFavs
   }
   const schema = table.schema
   const keyPath = schema && schema.primKey ? schema.primKey.keyPath : null
@@ -258,7 +272,17 @@ export async function applyBackup(
   let total = 0
   for (const name of BACKUP_TABLES) {
     const rows = data[name]
-    if (!rows || !rows.length) continue
+    if (!rows || !rows.length) {
+      // 覆盖模式：备份里没有这张表，也要清空本机这张表（否则「覆盖」不彻底）
+      if (mode === 'replace') {
+        try {
+          await (db as any)[name].clear()
+        } catch {
+          /* 表可能不存在，忽略 */
+        }
+      }
+      continue
+    }
     try {
       const n = await mergeTable(name, rows, mode)
       if (n > 0) added[name] = n
@@ -270,34 +294,34 @@ export async function applyBackup(
   return { added, total }
 }
 
-/** 应用 prefs：设置只补缺失项（覆盖模式才整体替换），番茄/课表状态做对象合并 */
+/**
+ * 应用 prefs（本机 0.4.104 起真正区分两种模式）
+ *
+ * - merge（合并）：设置只补本地没有的键（当前设置里已有的一律不动）；番茄设置对象合并，本机值优先
+ * - replace（覆盖）：设置与番茄设置全部换成备份里的
+ *
+ * `current` 是当前设置对象，用来判断哪些键「本机没有」；不传则按 merge 视为一个都没有。
+ */
 export function applyBackupPrefs(
   payload: any,
   mode: 'merge' | 'replace' = 'merge',
+  current?: Record<string, any> | null,
 ): { settingsPatch: Record<string, any>; keys: string[] } {
   const { prefs } = normalizePayload(payload)
   const keys: string[] = []
   const settingsPatch: Record<string, any> = {}
+  const cur = current && typeof current === 'object' ? current : {}
   if (prefs.settings && typeof prefs.settings === 'object') {
     for (const [k, v] of Object.entries(prefs.settings)) {
-      settingsPatch[k] = v
+      if (mode === 'replace' || cur[k] === undefined) settingsPatch[k] = v
     }
-    keys.push('设置')
+    if (Object.keys(settingsPatch).length) keys.push('设置')
   }
   if (prefs.pomodoro && typeof prefs.pomodoro === 'object') {
-    const cur = readLS(LS_POMODORO) || {}
-    localStorage.setItem(LS_POMODORO, JSON.stringify({ ...prefs.pomodoro, ...cur }))
+    const old = readLS(LS_POMODORO) || {}
+    const next = mode === 'replace' ? { ...prefs.pomodoro } : { ...prefs.pomodoro, ...old }
+    localStorage.setItem(LS_POMODORO, JSON.stringify(next))
     keys.push('番茄设置')
   }
-  if (prefs.slotStatus && typeof prefs.slotStatus === 'object') {
-    const cur = readLS(LS_SLOT_STATUS) || {}
-    const merged: Record<string, any> = { ...cur }
-    for (const [day, val] of Object.entries(prefs.slotStatus)) {
-      merged[day] = { ...(val as any), ...(merged[day] || {}) }
-    }
-    localStorage.setItem(LS_SLOT_STATUS, JSON.stringify(merged))
-    keys.push('课表状态')
-  }
-  void mode
   return { settingsPatch, keys }
 }

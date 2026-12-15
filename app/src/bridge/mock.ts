@@ -613,6 +613,43 @@ export function createMockBridge(): WbiBridge {
         console.info('[mock] backup.write:', path, text.length, 'bytes')
         return path
       },
+      /** 本机 0.4.104：浏览器预览里用 localStorage 模拟「下载/BiliLite/」里的可见副本 */
+      async savePublic(name: string, text: string) {
+        await delay(60)
+        const key = 'study-bili-public-backups'
+        let list: any[] = []
+        try {
+          list = JSON.parse(localStorage.getItem(key) || '[]') || []
+        } catch {
+          list = []
+        }
+        const item = { name, size: text.length, at: Date.now(), text }
+        list = [item, ...list.filter((x: any) => x && x.name !== name)]
+        localStorage.setItem(key, JSON.stringify(list))
+        return { path: `Download/BiliLite/${name}`, name }
+      },
+      async listPublic() {
+        await delay(20)
+        let list: any[] = []
+        try {
+          list = JSON.parse(localStorage.getItem('study-bili-public-backups') || '[]') || []
+        } catch {
+          list = []
+        }
+        return { items: list.map((x: any) => ({ name: x.name, size: x.size, at: x.at })) }
+      },
+      async deletePublic(name: string) {
+        await delay(20)
+        const key = 'study-bili-public-backups'
+        let list: any[] = []
+        try {
+          list = JSON.parse(localStorage.getItem(key) || '[]') || []
+        } catch {
+          list = []
+        }
+        localStorage.setItem(key, JSON.stringify(list.filter((x: any) => x && x.name !== name)))
+        return true
+      },
     },
 
     /** 本机定制 0.4.21：浏览器预览里没有原生 TTS，mock 记一下调用即可 */

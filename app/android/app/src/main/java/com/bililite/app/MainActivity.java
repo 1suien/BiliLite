@@ -52,6 +52,7 @@ public class MainActivity extends BridgeActivity {
     registerPlugin(UpdatePlugin.class);
     registerPlugin(PlayerPlugin.class);
     registerPlugin(SpeechPlugin.class);
+    registerPlugin(BackupStorePlugin.class);
     super.onCreate(savedInstanceState);
     applyDesktopUserAgent();
     captureSharedIntent(getIntent());

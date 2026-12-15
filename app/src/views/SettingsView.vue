@@ -6,7 +6,7 @@
  * 本机定制：安卓上「数据」区不显示备份目录（导出位置由系统「保存到」面板决定）；
  * 0.4.14 新增「提醒」区：测试通知 / 通知设置，排查系统通知不响。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import Icon from '@/components/Icon.vue'
 import { bili } from '@/bridge'
 import { db } from '@/db'
@@ -17,6 +17,18 @@ import { useLearnStore } from '@/stores/learn'
 import { RELEASE_PAGE, useUpdateStore } from '@/stores/update'
 import { useUiStore } from '@/stores/ui'
 import { applyBackup, applyBackupPrefs, collectBackup, describeBackup, normalizePayload } from '@/utils/backup'
+import {
+  backupFileName,
+  listPublicCopies,
+  listSnapshots,
+  readSnapshot,
+  restoreSnapshot,
+  SNAP_REASON_LABELS,
+  takeSnapshot,
+  writePublicCopy,
+  type PublicCopyInfo,
+  type SnapshotInfo,
+} from '@/utils/snapshots'
 
 /**
  * 清晰度映射（还原自 quality-gN7BsY4u.js）。
@@ -51,15 +63,15 @@ const conf = computed(() => settings.settings)
 /** 正在写备份 */
 const busy = ref(false)
 
-/** 本机构建版本（写进备份文件，方便以后辨认） */
-const DATA_VERSION = '0.4.61'
+/** 本机构建版本兜底（真实版本号以桥上报为准，见 dataVersion） */
+const DATA_VERSION = '0.4.104'
 
 /** 数据概览：各表条数与总条数（进页面时刷新） */
 const overview = ref<{ rows: { label: string; count: number }[]; total: number } | null>(null)
 
 async function loadOverview() {
   try {
-    const payload = await collectBackup({ version: DATA_VERSION })
+    const payload = await collectBackup({ version: dataVersion.value })
     const rows = Object.entries(payload.meta.counts)
       .filter(([, n]) => n > 0)
       .map(([name, count]) => ({
@@ -89,6 +101,100 @@ async function loadOverview() {
 }
 /** 桥上报的版本号 */
 const version = ref('')
+const dataVersion = computed(() => version.value || DATA_VERSION)
+
+/** 本机快照（自动 / 手动 / 导入前 / 恢复前）与「下载/BiliLite」里的自动副本列表 */
+const snaps = ref<SnapshotInfo[]>([])
+const publicCopies = ref<PublicCopyInfo[]>([])
+const snapBusy = ref(false)
+const snapBusyId = ref('')
+
+/** 导入确认弹层（先预览每类条数，再选合并 / 覆盖） */
+const importState = ref<{
+  name: string
+  payload: any
+  rows: { label: string; count: number }[]
+  total: number
+  prefs: string[]
+} | null>(null)
+const importMode = ref<'merge' | 'replace'>('merge')
+
+function snapTime(at: number) {
+  const d = new Date(at)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+function snapSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(2)} MB`
+}
+
+async function loadSnaps() {
+  try {
+    snaps.value = await listSnapshots()
+  } catch {
+    snaps.value = []
+  }
+  try {
+    publicCopies.value = await listPublicCopies()
+  } catch {
+    publicCopies.value = []
+  }
+}
+
+/** 手动拍一份本机快照 + 「下载/BiliLite」可见副本 */
+async function snapshotNow() {
+  if (snapBusy.value) return
+  snapBusy.value = true
+  try {
+    const info = await takeSnapshot('manual')
+    if (!info) {
+      ui.err('还没有可备份的数据：先看几段视频 / 记点笔记再来')
+      return
+    }
+    ui.ok(`已备份 ${info.total} 条数据：${snapTime(info.at)} · ${snapSize(info.bytes)}`)
+    await loadSnaps()
+  } catch (e: any) {
+    ui.err(e.message || '备份失败')
+  } finally {
+    snapBusy.value = false
+  }
+}
+
+/** 用一份本机快照恢复（覆盖模式；恢复前会自动再拍一份当前数据） */
+async function restoreFromSnapshot(s: SnapshotInfo) {
+  if (snapBusy.value) return
+  const yes = await ui.confirm(
+    '恢复这份备份？',
+    `${snapTime(s.at)} · ${SNAP_REASON_LABELS[s.reason] || s.reason} · ${s.total} 条（${snapSize(s.bytes)}）\n\n会把当前全部数据与设置整体替换成这份快照；恢复前会自动先备份当前数据。`,
+    '恢复',
+  )
+  if (!yes) return
+  snapBusy.value = true
+  snapBusyId.value = s.name
+  try {
+    const payload = await readSnapshot(s.name)
+    if (!payload) {
+      ui.err('这份快照读不出来（文件可能损坏）')
+      return
+    }
+    const res = await restoreSnapshot(s.name)
+    // 快照里的设置（主题/强调色/备份开关等）也要写回：restoreSnapshot 只负责算出补丁
+    if (res && Object.keys(res.settingsPatch || {}).length) {
+      await settings.patch(res.settingsPatch).catch(() => {})
+    }
+    await learn.init(true).catch(() => {})
+    ui.ok(`已恢复到 ${snapTime(s.at)} 的备份（${res ? res.total : s.total} 条）`)
+    setTimeout(() => location.reload(), 900)
+  } catch (e: any) {
+    ui.err(e.message || '恢复失败')
+  } finally {
+    snapBusy.value = false
+    snapBusyId.value = ''
+  }
+}
 /** 软件内更新（0.4.66） */
 const upd = useUpdateStore()
 const sourceInput = ref(upd.source)
@@ -178,20 +284,24 @@ async function exportBackup() {
   }
   busy.value = true
   try {
-    // 本机 0.4.61：全量备份（全部表 + 设置 + 番茄，不含登录态）
+    // 本机 0.4.104：全量备份（全部表 + 设置 + 番茄，不含登录态与本地视频文件本体）
+    const ver = dataVersion.value
     const payload = await collectBackup({
-      version: DATA_VERSION,
+      version: ver,
       settings: conf.value as any,
       user: auth.loggedIn ? { mid: auth.user.mid, uname: auth.user.uname } : null,
     })
-    // 文件名里的时间：2026-10-25T12-00-00
-    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
-    const path = await bili.backup.write(
-      conf.value.backupPath || 'documents',
-      `bililite-learn-${stamp}.json`,
-      JSON.stringify(payload, null, 2),
-    )
+    const name = backupFileName(ver)
+    const text = JSON.stringify(payload, null, 2)
+    let path = ''
+    if (isAndroid.value) {
+      // 安卓：优先写到系统「下载/BiliLite/」（MediaStore，文件管理 / WPS / 网盘都能看到）
+      const pub = await writePublicCopy(text, ver)
+      if (pub) path = pub.path + '（文件管理 → 下载 → BiliLite 里能看到）'
+    }
+    if (!path) path = await bili.backup.write(conf.value.backupPath || 'documents', name, text)
     ui.ok('已写入：' + path)
+    loadSnaps()
   } catch (e: any) {
     ui.err(e.message || '备份失败')
   } finally {
@@ -311,53 +421,77 @@ async function onImportFile(e: Event) {
   const desc = describeBackup(payload)
   if (!desc.hasData) return ui.err('备份文件里没有可恢复的数据')
 
-  const tableInfo = desc.rows
-    .map((r) => `${r.label} ${r.count} 条`)
-    .join(' · ')
-  const prefInfo = desc.prefs.length ? `\n偏好：${desc.prefs.join(' / ')}` : ''
-  const yes = await ui.confirm(
-    '导入这份备份？',
-    `${file.name}\n${tableInfo}${prefInfo}\n\n与现有数据合并：同一条取较新/较大值，不删除现有记录；设置只补缺失项。`,
-  )
-  if (!yes) return
+  importMode.value = 'merge'
+  importState.value = {
+    name: file.name,
+    payload,
+    rows: desc.rows.map((r) => ({ label: r.label, count: r.count })),
+    total: desc.total,
+    prefs: desc.prefs,
+  }
+}
 
+/** 关闭导入弹层 */
+function closeImport() {
+  if (importing.value) return
+  importState.value = null
+}
+
+/** 按所选模式执行导入（合并 = 保留本机较新数据、设置不被覆盖；覆盖 = 全部换成备份里的） */
+async function doImport() {
+  const st = importState.value
+  if (!st || importing.value) return
+  const mode = importMode.value
   importing.value = true
   try {
-    const res = await applyBackup(payload, 'merge')
-    const prefsRes = applyBackupPrefs(payload, 'merge')
-    // 设置只补缺失项（合并模式）
-    const cur: any = conf.value || {}
-    const patch: Record<string, any> = {}
-    for (const [k, v] of Object.entries(prefsRes.settingsPatch)) {
-      if (cur[k] === undefined) patch[k] = v
+    // 导入前先自动拍一份当前数据快照（失败不影响导入）
+    await takeSnapshot('before-import').catch(() => {})
+    // 弹层里的 payload 被 Vue 包成了响应式代理：IndexedDB 的 structured clone 不认 Proxy，
+    // 解包失败会报「could not be cloned」→ 这里先转成纯对象再交给备份逻辑
+    const payload = JSON.parse(JSON.stringify(st.payload))
+    const res = await applyBackup(payload, mode)
+    const prefsRes = applyBackupPrefs(payload, mode, conf.value as any)
+    if (Object.keys(prefsRes.settingsPatch).length) {
+      await settings.patch(prefsRes.settingsPatch).catch(() => {})
     }
-    if (Object.keys(patch).length) await settings.patch(patch).catch(() => {})
-
-    const parts = Object.entries(res.added).map(([name, n]) => {
-      const label =
-        (
-          {
-            progress: '进度',
-            daily: '每日时长',
-            notes: '笔记',
-            shelf: '清单',
-            focus: '专注',
-            habits: '习惯',
-            habitLogs: '习惯记录',
-            collect: '收藏',
-            books: '书籍',
-          } as Record<string, string>
-        )[name] || name
-      return `${label} +${n}`
-    })
+    const labelOf: Record<string, string> = {
+      progress: '进度',
+      daily: '每日时长',
+      notes: '笔记',
+      shelf: '清单',
+      focus: '专注',
+      habits: '习惯',
+      habitLogs: '习惯记录',
+      collect: '收藏',
+      books: '书籍',
+      noteFolders: '笔记文件夹',
+      noteDocs: '独立笔记',
+      quoteFavs: '名句收藏',
+      locals: '本地视频',
+      marks: '视频标记',
+      subs: '本地字幕',
+      checkins: '打卡记录',
+      upTime: '追更进度',
+      ups: '关注 UP',
+      upgroups: 'UP 分组',
+      collectfolders: '收藏夹',
+      bookmarks: '书签',
+      highlights: '划线',
+    }
+    const parts = Object.entries(res.added).map(([name, n]) => `${labelOf[name] || name} +${n}`)
+    const prefPart = prefsRes.keys.length ? `设置（${prefsRes.keys.join(' / ')}）` : ''
     // 强制重读缓存，再刷新页面让专注/习惯都按新数据重画
     await learn.init(true).catch(() => {})
     ui.ok(
-      parts.length
-        ? `已恢复：${parts.join(' · ')}`
-        : `已导入：没有新增记录（${desc.total} 条已在本地）`,
+      mode === 'replace'
+        ? `已按备份覆盖：${parts.length ? parts.join(' · ') : `共替换 ${res.total} 条`}${prefPart ? ' · ' + prefPart : ''}`
+        : parts.length
+          ? `已合并：${parts.join(' · ')}${prefPart ? ' · ' + prefPart : ''}`
+          : `已导入：没有新增记录（${st.total} 条已在本地）`,
     )
-    if (res.total > 0) setTimeout(() => location.reload(), 900)
+    importState.value = null
+    const changed = res.total > 0 || Object.keys(prefsRes.settingsPatch).length > 0 || mode === 'replace'
+    if (changed) setTimeout(() => location.reload(), 900)
   } catch (err: any) {
     ui.err(err.message || '恢复失败')
   } finally {
@@ -424,8 +558,14 @@ function saveSource() {
   ui.ok('更新地址已保存')
 }
 
+const onBackupChanged = () => {
+  void loadSnaps()
+}
+
 onMounted(() => {
+  window.addEventListener('bili:backup-changed', onBackupChanged)
   void loadOverview()
+  void loadSnaps()
   upd.loadCurrent().catch(() => {})
   sourceInput.value = upd.source
   settings.init()
@@ -437,6 +577,9 @@ onMounted(() => {
       if (res && res.version) version.value = String(res.version)
     })
     .catch(() => {})
+})
+onUnmounted(() => {
+  window.removeEventListener('bili:backup-changed', onBackupChanged)
 })
 </script>
 
@@ -596,7 +739,8 @@ onMounted(() => {
       <div v-else class="field">
         <label>备份位置</label>
         <p class="hint">
-          安卓上不用先选目录：点「导出全部数据」后由系统「保存到」面板决定存哪（文档 / 网盘 / 微信都行）。
+          安卓上不用先选目录：备份会自动写到「文件管理 → 下载 → BiliLite」，WPS / 网盘能直接找到；
+          点「立即备份」也会在【下载/BiliLite】留一份（保留最近 14 份）。
         </p>
       </div>
       <div class="field">
@@ -631,6 +775,44 @@ onMounted(() => {
           style="display: none"
           @change="onImportFile"
         />
+      </div>
+      <div class="field">
+        <label>本机自动备份</label>
+        <div class="row" style="gap: 8px; flex-wrap: wrap; align-items: center">
+          <button class="btn" :disabled="snapBusy" data-backup-now @click="snapshotNow">
+            <span v-if="snapBusy" class="spinner" />
+            <Icon v-else name="archive" :size="14" /> 立即备份
+          </button>
+          <span class="hint" data-snap-hint>
+            每天首次打开自动存一份；导入 / 恢复前也会自动存。本机保留最近 7 份，随时可回滚。
+          </span>
+        </div>
+        <div v-if="!snaps.length" class="hint" style="grid-column: 2; margin-top: 8px" data-snap-empty>
+          还没有备份：点「立即备份」或先看几段视频 / 记点笔记，明天自动备份就有了。
+        </div>
+        <div v-else class="snap-list" style="grid-column: 2" data-snap-list>
+          <div v-for="s in snaps" :key="s.name" class="snap-row" data-snapshot-item>
+            <div class="snap-main">
+              <b>{{ snapTime(s.at) }}</b>
+              <span class="chip mini">{{ SNAP_REASON_LABELS[s.reason] || s.reason }}</span>
+              <span class="hint" style="margin: 0">{{ s.total }} 条 · {{ snapSize(s.bytes) }}</span>
+            </div>
+            <button
+              class="btn sm ghost"
+              :disabled="snapBusy"
+              data-snapshot-restore
+              @click="restoreFromSnapshot(s)"
+            >
+              {{ snapBusyId === s.name ? '恢复中…' : '恢复' }}
+            </button>
+          </div>
+        </div>
+        <div class="hint" style="grid-column: 2; margin-top: 8px" data-public-copies>
+          <template v-if="publicCopies.length">
+            「下载/BiliLite」里已有 {{ publicCopies.length }} 份备份副本（最新 {{ snapTime(publicCopies[0].at) }}）
+          </template>
+          <template v-else>「下载/BiliLite」里还没有备份副本（备一次或等明天自动备份）</template>
+        </div>
       </div>
       <div class="field">
         <label>恢复默认</label>
@@ -711,6 +893,49 @@ onMounted(() => {
         登录凭证（Cookie）用系统 DPAPI 加密后保存在本机，不会上传到任何第三方服务器。
       </p>
     </section>
+
+    <!-- 导入确认：先看每类条数，再选合并 / 覆盖（本机 0.4.104） -->
+    <div v-if="importState" class="overlay" @click.self="closeImport">
+      <div class="modal" style="max-width: 520px" data-import-modal>
+        <h3>导入这份备份？</h3>
+        <p class="muted" style="font-size: 12.5px; line-height: 1.7">
+          {{ importState.name }}<br />
+          {{ importState.rows.map((r) => r.label + ' ' + r.count + ' 条').join(' · ') || '（没有业务数据）' }}
+          <template v-if="importState.prefs.length"> · 含{{ importState.prefs.join(' / ') }}</template>
+          <br />
+          <span class="hint" style="display: block; margin-top: 4px">
+            注意：本地视频只备份清单，视频文件本体不在备份里（恢复后可能需要重新导入文件）。
+          </span>
+        </p>
+        <div class="import-modes">
+          <button
+            class="import-mode"
+            :class="{ on: importMode === 'merge' }"
+            data-import-mode="merge"
+            @click="importMode = 'merge'"
+          >
+            <b>合并（推荐）</b>
+            <span>同一条取较新 / 较大值，不删除本机记录；设置保留本机，只补本机没有的键</span>
+          </button>
+          <button
+            class="import-mode"
+            :class="{ on: importMode === 'replace' }"
+            data-import-mode="replace"
+            @click="importMode = 'replace'"
+          >
+            <b>覆盖</b>
+            <span>清空本机全部数据与设置，整体替换成这份备份（覆盖前会自动先备份当前数据）</span>
+          </button>
+        </div>
+        <div class="row" style="justify-content: flex-end; gap: 8px; margin-top: 14px">
+          <button class="btn ghost" :disabled="importing" data-import-cancel @click="closeImport">取消</button>
+          <button class="btn primary" :disabled="importing" data-import-go @click="doImport">
+            <span v-if="importing" class="spinner" />
+            {{ importMode === 'replace' ? '覆盖导入' : '合并导入' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -777,5 +1002,73 @@ onMounted(() => {
   font-size: 12px;
   color: var(--t3);
   margin-top: 6px;
+}
+.snap-list {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.snap-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.snap-row:last-child {
+  border-bottom: 0;
+}
+.snap-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+}
+.snap-main .b,
+.snap-main b {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-weight: 600;
+}
+.chip.mini {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  color: var(--t2);
+  background: var(--card-hover);
+}
+.import-modes {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.import-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--card-hover);
+  color: var(--t1);
+  cursor: pointer;
+  font: inherit;
+}
+.import-mode span {
+  font-size: 12px;
+  color: var(--t3);
+  line-height: 1.55;
+}
+.import-mode.on {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.import-mode.on b {
+  color: var(--brand);
 }
 </style>

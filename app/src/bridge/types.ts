@@ -171,6 +171,11 @@ export interface WbiBridge {
   }
   backup: {
     write(dir: string, name: string, text: string): Promise<string>
+    /** 本机 0.4.104：写到系统「下载/BiliLite/」可见目录（安卓走 MediaStore） */
+    savePublic?(name: string, text: string): Promise<{ path: string; name?: string }>
+    /** 列出「下载/BiliLite/」里的自动备份副本 */
+    listPublic?(): Promise<{ items: { name: string; size: number; at: number }[] }>
+    deletePublic?(name: string): Promise<boolean>
   }
   /** 本机定制 0.4.21：原生 TTS 朗读 */
   speech?: {
