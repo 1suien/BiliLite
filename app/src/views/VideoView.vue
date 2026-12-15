@@ -1941,6 +1941,8 @@ async function saveNote() {
     at: Date.now(),
     title: String(video.value.title || ''),
     page: pageIndex.value + 1,
+    // 本机定制 0.4.101：顺带记下当前分P名，笔记页显示分P全称用
+    part: String((pages.value[pageIndex.value] as any)?.part || (pages.value[pageIndex.value] as any)?.title || ''),
     duration: Number(video.value.duration || 0),
   } as any)
   noteText.value = ''

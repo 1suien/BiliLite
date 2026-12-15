@@ -1,12 +1,12 @@
 {
-  "versionCode": 104,
-  "versionName": "0.4.100",
-  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.100-restore/BiliLite-0.4.100-debug.apk",
-  "sha256": "3166c3510c931abed66e235c7398209902e102b5c67f511c47d11cbfe77adfcb",
-  "size": 7625948,
-  "publishedAt": "2026-12-14T03:39:55+08:00",
+  "versionCode": 105,
+  "versionName": "0.4.101",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.101-restore/BiliLite-0.4.101-debug.apk",
+  "sha256": "5ee0533590dc5defd498309aaa7bf7d7c4247055a673fa1d5e1b53bb2c490300",
+  "size": 7627013,
+  "publishedAt": "2026-12-15T01:58:04+08:00",
   "notes": [
-    "播放卡顿优化加强：缓冲超 2.5 秒算一次卡顿，90 秒内 2 次就自动降档",
-    "高清直接一步降到 720P，降档后新视频沿用较低默认清晰度"
+    "视频笔记按分P折叠：默认全部收起，只显示 P 号 + 分P名 + 条数",
+    "分P全称从视频分P列表读取（P36 · L010 单词），支持全部展开/收起，折叠状态会记住"
   ]
 }

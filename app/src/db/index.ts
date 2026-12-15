@@ -11,8 +11,6 @@ import type {
   FocusSession,
   Habit,
   HabitLog,
-  Course,
-  ScheduleSlot,
   LocalSub,
   LocalVideo,
   ProgressRecord,
@@ -43,7 +41,36 @@ export interface NoteRecord {
   bvid: string
   cid: number
   at: number
+  /** 视频时间点（秒） */
+  sec?: number
+  text?: string
+  /** 本机 0.78：保存时顺带记下视频标题/分P，给「视频笔记」列表用 */
+  title?: string
+  page?: number
+  /** 本机定制 0.4.101：分P 全称（如「L010 单词」），笔记页按分P折叠展示 */
+  part?: string
+  duration?: number
   [key: string]: any
+}
+
+/** 独立笔记的文件夹（本机 0.4.78） */
+export interface NoteFolderRecord {
+  id?: number
+  name: string
+  createdAt: number
+}
+
+/** 独立笔记（文字笔记，和视频时间戳笔记分开存） */
+export interface NoteDocRecord {
+  id?: number
+  /** null = 未分类 */
+  folderId: number | null
+  title: string
+  content: string
+  createdAt: number
+  updatedAt: number
+  /** 有值 = 在废纸篓 */
+  deletedAt?: number | null
 }
 
 export interface CheckinRecord {
@@ -75,6 +102,13 @@ export interface CollectFolderRecord {
   at: number
 }
 
+/** 每日名句收藏记录（本机 0.4.21） */
+export interface QuoteFavRecord {
+  id?: number
+  quoteId: string
+  at: number
+}
+
 export class BiliLiteDB extends Dexie {
   progress!: Table<ProgressRecord, string>
   daily!: Table<DailyRecord, string>
@@ -95,9 +129,11 @@ export class BiliLiteDB extends Dexie {
   locals!: Table<LocalVideo, string>
   habits!: Table<Habit, number>
   habitLogs!: Table<HabitLog, string>
-  /** 本机定制 0.4.12：课表 */
-  courses!: Table<Course, number>
-  slots!: Table<ScheduleSlot, number>
+  /** 本机定制 0.4.78：独立笔记（文件夹 + 笔记） */
+  noteFolders!: Table<NoteFolderRecord, number>
+  noteDocs!: Table<NoteDocRecord, number>
+  /** 本机定制 0.4.21：每日名句收藏 */
+  quoteFavs!: Table<QuoteFavRecord, number>
 
   constructor() {
     super('study-bili')
@@ -283,12 +319,130 @@ export class BiliLiteDB extends Dexie {
       courses: '++id, weekday, remindAt',
       slots: '++id, kind, start, *days',
     })
+    // 本机定制 0.4.78：独立笔记（文件夹 + 笔记，废纸篓用 deletedAt 标记）
+    this.version(11).stores({
+      progress: 'key, bvid, updatedAt, completed',
+      daily: 'date',
+      marks: '++id, bvid, cid, sec',
+      notes: '++id, bvid, cid, at',
+      shelf: 'bvid, at',
+      ups: 'mid, group, addedAt',
+      upgroups: 'name, at',
+      collect: '++id, bvid, folder, at',
+      collectfolders: 'name, at',
+      checkins: 'date, at',
+      upTime: 'key, mid, name',
+      books: 'id, addedAt, lastReadAt, format',
+      bookmarks: '++id, bookId, chapterIndex, at',
+      highlights: '++id, bookId, chapterIndex, at',
+      focus: '++id, day, startedAt, task',
+      subs: 'key, bvid, cid, at',
+      locals: 'id, path, addedAt, playedAt',
+      habits: '++id, name, archived, createdAt',
+      habitLogs: 'key, habitId, date',
+      courses: '++id, weekday, remindAt',
+      slots: '++id, kind, start, *days',
+      noteFolders: '++id, name, createdAt',
+      noteDocs: '++id, folderId, updatedAt, deletedAt',
+    })
+    // 本机定制 0.4.82：激励机制（XP 事件 + 徽章）
+    // 本机定制 0.4.83：勋章墙（系列 + 稀有度）
+    this.version(13).stores({
+      progress: 'key, bvid, updatedAt, completed',
+      daily: 'date',
+      marks: '++id, bvid, cid, sec',
+      notes: '++id, bvid, cid, at',
+      shelf: 'bvid, at',
+      ups: 'mid, group, addedAt',
+      upgroups: 'name, at',
+      collect: '++id, bvid, folder, at',
+      collectfolders: 'name, at',
+      checkins: 'date, at',
+      upTime: 'key, mid, name',
+      books: 'id, addedAt, lastReadAt, format',
+      bookmarks: '++id, bookId, chapterIndex, at',
+      highlights: '++id, bookId, chapterIndex, at',
+      focus: '++id, day, startedAt, task',
+      subs: 'key, bvid, cid, at',
+      locals: 'id, path, addedAt, playedAt',
+      habits: '++id, name, archived, createdAt',
+      habitLogs: 'key, habitId, date',
+      courses: '++id, weekday, remindAt',
+      slots: '++id, kind, start, *days',
+      noteFolders: '++id, name, createdAt',
+      noteDocs: '++id, folderId, updatedAt, deletedAt',
+      xpEvents: '++id, kind, ref, at',
+      badges: 'id, unlockedAt',
+      medals: 'id, unlockedAt',
+    })
+    // 本机定制 0.4.21：每日名句收藏
+    this.version(14).stores({
+      progress: 'key, bvid, updatedAt, completed',
+      daily: 'date',
+      marks: '++id, bvid, cid, sec',
+      notes: '++id, bvid, cid, at',
+      shelf: 'bvid, at',
+      ups: 'mid, group, addedAt',
+      upgroups: 'name, at',
+      collect: '++id, bvid, folder, at',
+      collectfolders: 'name, at',
+      checkins: 'date, at',
+      upTime: 'key, mid, name',
+      books: 'id, addedAt, lastReadAt, format',
+      bookmarks: '++id, bookId, chapterIndex, at',
+      highlights: '++id, bookId, chapterIndex, at',
+      focus: '++id, day, startedAt, task',
+      subs: 'key, bvid, cid, at',
+      locals: 'id, path, addedAt, playedAt',
+      habits: '++id, name, archived, createdAt',
+      habitLogs: 'key, habitId, date',
+      courses: '++id, weekday, remindAt',
+      slots: '++id, kind, start, *days',
+      noteFolders: '++id, name, createdAt',
+      noteDocs: '++id, folderId, updatedAt, deletedAt',
+      xpEvents: '++id, kind, ref, at',
+      badges: 'id, unlockedAt',
+      medals: 'id, unlockedAt',
+      quoteFavs: '++id, &quoteId, at',
+    })
+    // 本机定制 0.4.94：删除课表功能（表和旧课程表一起删掉）
+    this.version(15).stores({
+      courses: null,
+      slots: null,
+    })
+    // 本机定制 0.4.96：删除成就系统（XP / 徽章 / 勋章表一起删掉）
+    this.version(16).stores({
+      xpEvents: null,
+      badges: null,
+      medals: null,
+    })
   }
 }
 
 export const db = new BiliLiteDB()
 
 /* ------------------------------- 学习进度 ------------------------------- */
+
+/* ------------------------- 每日名句收藏（本机 0.4.21） ------------------------- */
+
+export async function listQuoteFavs(): Promise<QuoteFavRecord[]> {
+  return db.quoteFavs.orderBy('at').reverse().toArray()
+}
+
+export async function hasQuoteFav(quoteId: string): Promise<boolean> {
+  return (await db.quoteFavs.where('quoteId').equals(quoteId).count()) > 0
+}
+
+/** 切换收藏，返回切换后是否已收藏 */
+export async function toggleQuoteFav(quoteId: string): Promise<boolean> {
+  const existed = await db.quoteFavs.where('quoteId').equals(quoteId).first()
+  if (existed) {
+    await db.quoteFavs.delete(existed.id!)
+    return false
+  }
+  await db.quoteFavs.add({ quoteId, at: Date.now() })
+  return true
+}
 
 export async function getProgress(bvid: string, cid: number | string) {
   return db.progress.get(`${bvid}:${cid}`)
@@ -622,211 +776,6 @@ export async function clearHabits() {
     await db.habits.clear()
   } catch (e: any) {
     console.warn('[habit] 习惯数据清空失败：', e && e.message)
-  }
-}
-
-/* ------------------------------- 课表（本机定制 0.4.12，0.4.14 精简） ------------------------------- */
-
-const HHMM_RE = /^\d{2}:\d{2}$/
-
-/** 旧数据只有 start（起止时间），新版只认 remindAt：读的时候给个兜底 */
-function remindAtOf(row: any): string {
-  if (HHMM_RE.test(String(row && row.remindAt))) return String(row.remindAt)
-  if (HHMM_RE.test(String(row && row.start))) return String(row.start)
-  return '08:00'
-}
-
-export async function listCourses(): Promise<Course[]> {
-  try {
-    const rows = await db.courses.toArray()
-    const list = rows.map((r: any) => ({ ...r, remindAt: remindAtOf(r) })) as Course[]
-    return list.sort((a, b) => (Number(a.weekday) - Number(b.weekday)) || a.remindAt.localeCompare(b.remindAt))
-  } catch (e: any) {
-    console.warn('[course] 课表读取失败：', e && e.message)
-    return []
-  }
-}
-
-export async function putCourse(p: Partial<Course> = {}) {
-  const name = String(p.name || '').trim()
-  if (!name) return null
-  const weekday = Math.min(7, Math.max(1, Number(p.weekday) || 1))
-  const remindAt = HHMM_RE.test(String(p.remindAt || '')) ? String(p.remindAt) : '08:00'
-  const rec: Course = {
-    id: Number(p.id) || 0,
-    name: name.slice(0, 40),
-    weekday,
-    remindAt,
-    color: String(p.color || 'blue'),
-    targetName: String(p.targetName || ''),
-    bvid: String(p.bvid || ''),
-    videoTitle: String(p.videoTitle || ''),
-    remindOn: !!p.remindOn,
-    note: String(p.note || '').slice(0, 200),
-    createdAt: Number(p.createdAt) || Date.now(),
-  }
-  try {
-    if (rec.id) {
-      await db.courses.put(rec)
-      return rec
-    }
-    // 新增时必须不带 id 字段：带 id: 0 会被 Dexie 当成显式主键写进去，之后一直拿不到自增 id
-    const { id: _drop, ...rest } = rec
-    const id = await db.courses.add(rest as Course)
-    return { ...rec, id: Number(id) }
-  } catch (e: any) {
-    console.warn('[course] 课表保存失败：', e && e.message)
-    return null
-  }
-}
-
-export async function removeCourse(id: number) {
-  const n = Number(id) || 0
-  if (!n) return false
-  try {
-    await db.courses.delete(n)
-    return true
-  } catch (e: any) {
-    console.warn('[course] 课表删除失败：', e && e.message)
-    return false
-  }
-}
-
-export async function clearCourses() {
-  try {
-    await db.courses.clear()
-  } catch (e: any) {
-    console.warn('[course] 课表清空失败：', e && e.message)
-  }
-}
-
-/** ---------------- 课表时段（本机构建 0.4.29） ---------------- */
-
-function hhmmNum(v: any): number {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(String(v || '').trim())
-  if (!m) return -1
-  const h = Number(m[1])
-  const mi = Number(m[2])
-  if (h > 23 || mi > 59) return -1
-  return h * 60 + mi
-}
-
-function numToHHMM(min: number): string {
-  const m = Math.max(0, Math.min(24 * 60 - 1, Math.round(min)))
-  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
-}
-
-function normDays(v: any): number[] {
-  const arr = Array.isArray(v) ? v : [v]
-  const out = arr
-    .map((x) => Math.round(Number(x)))
-    .filter((x) => x >= 1 && x <= 7)
-  return Array.from(new Set(out)).sort((a, b) => a - b)
-}
-
-export async function listSlots(): Promise<ScheduleSlot[]> {
-  try {
-    const rows = await db.slots.toArray()
-    return (rows as ScheduleSlot[]).sort((a, b) => (a.start || '').localeCompare(b.start || ''))
-  } catch (e: any) {
-    console.warn('[slot] 课表读取失败：', e && e.message)
-    return []
-  }
-}
-
-export async function putSlot(p: Partial<ScheduleSlot> = {}) {
-  const name = String(p.name || '').trim()
-  const start = numToHHMM(hhmmNum(p.start))
-  const end = numToHHMM(hhmmNum(p.end))
-  if (!name || hhmmNum(p.start) < 0 || hhmmNum(p.end) < 0 || end <= start) return null
-  const days = normDays(p.days && (p.days as number[]).length ? p.days : [1])
-  if (!days.length) return null
-  const rec: ScheduleSlot = {
-    id: Number(p.id) || 0,
-    name: name.slice(0, 40),
-    kind: p.kind === 'break' ? 'break' : 'study',
-    start,
-    end,
-    days,
-    color: String(p.color || 'blue'),
-    targetName: String(p.targetName || ''),
-    bvid: String(p.bvid || ''),
-    videoTitle: String(p.videoTitle || ''),
-    remindOn: !!p.remindOn,
-    remindLead: Math.max(0, Math.min(60, Math.round(Number(p.remindLead) || 0))),
-    note: String(p.note || '').slice(0, 200),
-    createdAt: Number(p.createdAt) || Date.now(),
-  }
-  try {
-    if (rec.id) {
-      await db.slots.put(rec)
-      return rec
-    }
-    const { id: _drop, ...rest } = rec
-    const id = await db.slots.add(rest as ScheduleSlot)
-    return { ...rec, id: Number(id) }
-  } catch (e: any) {
-    console.warn('[slot] 课表保存失败：', e && e.message)
-    return null
-  }
-}
-
-export async function removeSlot(id: number) {
-  const n = Number(id) || 0
-  if (!n) return false
-  try {
-    await db.slots.delete(n)
-    return true
-  } catch (e: any) {
-    console.warn('[slot] 课表删除失败：', e && e.message)
-    return false
-  }
-}
-
-export async function clearSlots() {
-  try {
-    await db.slots.clear()
-  } catch (e: any) {
-    console.warn('[slot] 课表清空失败：', e && e.message)
-  }
-}
-
-/**
- * 0.4.29 迁移：旧版 courses（名字 + 星期 + 提醒时间）→ 时段
- * 没有起止时间，就按「提醒时间开始、45 分钟后结束」来搬，颜色 / 关联 / 备注原样保留。
- */
-export async function migrateCoursesToSlots(): Promise<number> {
-  try {
-    const rows = (await db.courses.toArray()) as any[]
-    if (!rows || !rows.length) return 0
-    const exist = await db.slots.count()
-    if (exist > 0) return 0
-    let n = 0
-    for (const c of rows) {
-      const remindAt = /^\d{1,2}:\d{2}$/.test(String((c && c.remindAt) || (c && c.start))) ? String(c.remindAt || c.start) : '08:00'
-      const a = hhmmNum(remindAt)
-      if (a < 0) continue
-      await db.slots.add({
-        name: String(c.name || '课程').slice(0, 40),
-        kind: 'study',
-        start: numToHHMM(a),
-        end: numToHHMM(a + 45),
-        days: normDays([Number(c.weekday) || 1]),
-        color: String(c.color || 'blue'),
-        targetName: String(c.targetName || ''),
-        bvid: String(c.bvid || ''),
-        videoTitle: String(c.videoTitle || ''),
-        remindOn: c.remindOn === undefined ? true : !!c.remindOn,
-        remindLead: 0,
-        note: String(c.note || ''),
-        createdAt: Number(c.createdAt) || Date.now(),
-      } as ScheduleSlot)
-      n++
-    }
-    return n
-  } catch (e: any) {
-    console.warn('[slot] 旧课表迁移失败：', e && e.message)
-    return 0
   }
 }
 
