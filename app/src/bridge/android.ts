@@ -17,6 +17,7 @@
  * 渲染层契约见 ./types.ts；本文件只做「通道名 -> 业务函数」的转发与平台相关实现。
  */
 import { createNativeFetch, setFetchImpl, useExplicitCookies } from './http'
+import { withTimeout } from '../utils/withTimeout'
 import { state } from './state'
 import { md5Hex } from './wbi'
 import {
@@ -327,7 +328,7 @@ async function getAppVersion(): Promise<string> {
   } catch {
     cachedVersion = ''
   }
-  return cachedVersion || '0.4.105'
+  return cachedVersion || '0.4.106'
 }
 
 // ---------------------------------------------------------------------------
@@ -514,27 +515,36 @@ const handlers: Record<string, Handler> = {
   'backup:savePublic': async ({ name, text }: any) => {
     const fileName = String(name || `bililite-backup-${Date.now()}.json`)
     try {
-      const plugin = await backupStore()
-      const res = await plugin.savePublic({ name: fileName, text: String(text ?? '') })
+      // 0.4.106：原生调用加超时（个别平板 MediaStore 写入/查询会卡住，不能让它把导出按钮挂死）
+      const plugin = await withTimeout(backupStore(), 4000, '连接备份插件')
+      const res: any = await withTimeout<any>(
+        plugin.savePublic({ name: fileName, text: String(text ?? '') }),
+        6000,
+        '写入「下载/BiliLite」',
+      )
       return { path: (res && res.path) || `Download/BiliLite/${fileName}`, name: fileName }
     } catch (e: any) {
-      // 原生插件不可用 / 写入失败：退到应用缓存，至少不丢这次备份
+      // 原生插件不可用 / 写入失败 / 超时：退到应用缓存，至少不丢这次备份
       const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem')
-      await Filesystem.writeFile({
-        path: fileName,
-        data: String(text ?? ''),
-        directory: Directory.Cache,
-        encoding: Encoding.UTF8,
-        recursive: true,
-      }).catch(() => {})
+      await withTimeout(
+        Filesystem.writeFile({
+          path: fileName,
+          data: String(text ?? ''),
+          directory: Directory.Cache,
+          encoding: Encoding.UTF8,
+          recursive: true,
+        }),
+        4000,
+        '写入应用缓存',
+      ).catch(() => {})
       return { path: `应用缓存/${fileName}`, name: fileName, error: String(e && e.message ? e.message : e) }
     }
   },
 
   'backup:listPublic': async () => {
     try {
-      const plugin = await backupStore()
-      const res = await plugin.listPublic()
+      const plugin = await withTimeout(backupStore(), 3000, '连接备份插件')
+      const res: any = await withTimeout<any>(plugin.listPublic(), 4000, '读取备份副本列表')
       return { items: (res && res.items) || [] }
     } catch {
       return { items: [] }
@@ -543,8 +553,8 @@ const handlers: Record<string, Handler> = {
 
   'backup:deletePublic': async ({ name }: any) => {
     try {
-      const plugin = await backupStore()
-      const r: any = await plugin.deletePublic({ name: String(name || '') })
+      const plugin = await withTimeout(backupStore(), 3000, '连接备份插件')
+      const r: any = await withTimeout(plugin.deletePublic({ name: String(name || '') }), 4000, '删除旧备份副本')
       return r === true || !!(r && r.ok)
     } catch {
       return false
@@ -558,33 +568,51 @@ const handlers: Record<string, Handler> = {
     let uri = ''
     let label = '文档'
     try {
-      const res = await Filesystem.writeFile({
-        path: fileName,
-        data: String(text ?? ''),
-        directory: Directory.Documents,
-        encoding: Encoding.UTF8,
-        recursive: true,
-      })
+      const res = await withTimeout(
+        Filesystem.writeFile({
+          path: fileName,
+          data: String(text ?? ''),
+          directory: Directory.Documents,
+          encoding: Encoding.UTF8,
+          recursive: true,
+        }),
+        5000,
+        '写入文档目录',
+      )
       uri = res.uri
     } catch {
-      const res = await Filesystem.writeFile({
-        path: fileName,
-        data: String(text ?? ''),
-        directory: Directory.Cache,
-        encoding: Encoding.UTF8,
-        recursive: true,
-      })
+      const res = await withTimeout(
+        Filesystem.writeFile({
+          path: fileName,
+          data: String(text ?? ''),
+          directory: Directory.Cache,
+          encoding: Encoding.UTF8,
+          recursive: true,
+        }),
+        5000,
+        '写入应用缓存',
+      )
       uri = res.uri
       label = '应用缓存'
     }
     lastExportUri = uri
 
-    try {
-      await shareFile(uri, `BiliLite 学习数据备份 ${fileName}`)
-      return `${label}/${fileName}（已打开「保存到」面板，可另存到任意位置）`
-    } catch {
-      return `${label}/${fileName}`
-    }
+    // 0.4.106：**不再等系统「保存到」面板返回**。
+    // @capacitor/share 的 Share.share 要等 chooser 的 activity result 才 settle，
+    // 用户不选就一直挂着（甚至个别系统上可能永远不回调），会把导出按钮挂死在转圈状态。
+    // 这里只等 1.5 秒看它是否立刻报错，然后直接返回路径；面板开着让用户自己关。
+    const shareState = { v: 'pending' as 'pending' | 'ok' | 'fail' }
+    const shareP = shareFile(uri, `BiliLite 学习数据备份 ${fileName}`).then(
+      () => {
+        shareState.v = 'ok'
+      },
+      () => {
+        shareState.v = 'fail'
+      },
+    )
+    await Promise.race([shareP, new Promise<void>((r) => setTimeout(r, 1500))])
+    if (shareState.v === 'fail') return `${label}/${fileName}`
+    return `${label}/${fileName}（已打开「保存到」面板，可另存到任意位置）`
   },
 }
 

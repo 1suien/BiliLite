@@ -23,7 +23,7 @@ const argv = process.argv.slice(2)
 const argPort = argv.indexOf('--port')
 const PORT = argPort >= 0 ? Number(argv[argPort + 1]) : 4211
 const BASE = `http://127.0.0.1:${PORT}/`
-const VER = '0.4.105'
+const VER = '0.4.106'
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
 function browserEnv() {
@@ -429,7 +429,7 @@ async function main() {
 
     /* ---------- 8. 「下载/BiliLite」副本提示（mock 注入 2 条验证显示与计数） ---------- */
     await page.evaluate(() => {
-      const mk = (n) => ({ name: `bililite-backup-v${'0.4.105'}-2026-12-15-03-0${n}-00.json`, size: 1000 + n, at: 1797000000000 + n * 1000, text: '{}' })
+      const mk = (n) => ({ name: `bililite-backup-v${'0.4.106'}-2026-12-15-03-0${n}-00.json`, size: 1000 + n, at: 1797000000000 + n * 1000, text: '{}' })
       localStorage.setItem('study-bili-public-backups', JSON.stringify([mk(1), mk(2)]))
     })
     await page.reload({ waitUntil: 'domcontentloaded' })
@@ -437,6 +437,44 @@ async function main() {
     await wait(1500)
     const pubHint2 = await page.locator('[data-public-copies]').innerText()
     check('副本提示显示「已有 2 份备份副本」', /已有 2 份备份副本/.test(pubHint2), pubHint2.trim())
+
+    /* ---------- 9. 导出失败 / 超时兜底（本机构建 0.4.106） ---------- */
+    const waitToastErrMatch = async (re, timeout = 12000) => {
+      const t0 = Date.now()
+      while (Date.now() - t0 < timeout) {
+        try {
+          const t = await page.locator('.toast.err').last().innerText({ timeout: 400 })
+          if (re.test(t)) return t
+        } catch {}
+        await wait(150)
+      }
+      return ''
+    }
+    await page.evaluate(() => {
+      window.__origBackupWrite = window.bili.backup.write
+      window.bili.backup.write = () => Promise.reject(new Error('模拟写入失败'))
+    })
+    const expBtn = page.locator('button', { hasText: '导出全部数据' })
+    await expBtn.click()
+    const err1 = await waitToastErrMatch(/导出失败（写入备份文件）/, 6000)
+    check('导出失败时红色提示带阶段与原因', /导出失败（写入备份文件）/.test(err1) && /模拟写入失败/.test(err1), err1.trim())
+    await wait(500)
+    check('导出失败后按钮恢复可点（不再转圈）', (await expBtn.isEnabled()) === true && (await expBtn.innerText()).includes('导出全部数据'))
+
+    // 挂起路径：永不 resolve → 约 9 秒后超时报错，按钮恢复
+    await page.evaluate(() => {
+      window.bili.backup.write = () => new Promise(() => {})
+    })
+    await expBtn.click()
+    await wait(600)
+    check('导出进行中按钮禁用（转圈）', (await expBtn.isEnabled()) === false)
+    const err2 = await waitToastErrMatch(/导出失败（写入备份文件）.*超时/, 12000)
+    check('导出挂起时按超时报错（含阶段与「超时」）', /导出失败（写入备份文件）/.test(err2) && /超时/.test(err2), err2.trim())
+    await wait(500)
+    check('超时后按钮恢复可点', (await expBtn.isEnabled()) === true)
+    await page.evaluate(() => {
+      window.bili.backup.write = window.__origBackupWrite
+    })
 
     const realErrors = errors.filter((e) => !/mock:\/\/|Content Security Policy|Fetch API cannot load mock/.test(e))
     check('无真实 console error / pageerror', realErrors.length === 0, realErrors.slice(0, 3).join(' | '))

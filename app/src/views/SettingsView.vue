@@ -17,6 +17,7 @@ import { useLearnStore } from '@/stores/learn'
 import { RELEASE_PAGE, useUpdateStore } from '@/stores/update'
 import { useUiStore } from '@/stores/ui'
 import { applyBackup, applyBackupPrefs, collectBackup, describeBackup, normalizePayload } from '@/utils/backup'
+import { withTimeout } from '@/utils/withTimeout'
 import {
   backupFileName,
   listPublicCopies,
@@ -64,7 +65,7 @@ const conf = computed(() => settings.settings)
 const busy = ref(false)
 
 /** 本机构建版本兜底（真实版本号以桥上报为准，见 dataVersion） */
-const DATA_VERSION = '0.4.105'
+const DATA_VERSION = '0.4.106'
 
 /** 数据概览：各表条数与总条数（进页面时刷新） */
 const overview = ref<{ rows: { label: string; count: number }[]; total: number } | null>(null)
@@ -283,6 +284,8 @@ async function exportBackup() {
     return
   }
   busy.value = true
+  // 0.4.106：按阶段记录进度/失败原因——无论哪一步失败或超时，都要让按钮恢复可点并说清卡在哪
+  let stage = '打包数据'
   try {
     // 本机 0.4.104：全量备份（全部表 + 设置 + 番茄，不含登录态与本地视频文件本体）
     const ver = dataVersion.value
@@ -295,15 +298,25 @@ async function exportBackup() {
     const text = JSON.stringify(payload, null, 2)
     let path = ''
     if (isAndroid.value) {
-      // 安卓：优先写到系统「下载/BiliLite/」（MediaStore，文件管理 / WPS / 网盘都能看到）
+      stage = '写入「下载/BiliLite」'
+      // 安卓：优先写到系统「下载/BiliLite/」（MediaStore，文件管理 / WPS / 网盘都能看到）；
+      // 写不进/超时会返回 null，下面自动回退到「存 App 缓存 + 弹系统保存到面板」
       const pub = await writePublicCopy(text, ver)
       if (pub) path = pub.path + '（文件管理 → 下载 → BiliLite 里能看到）'
     }
-    if (!path) path = await bili.backup.write(conf.value.backupPath || 'documents', name, text)
+    if (!path) {
+      stage = '写入备份文件'
+      // 0.4.106：这一路（Filesystem + Share 面板）同样不能让按钮无限等
+      path = await withTimeout(
+        bili.backup.write(conf.value.backupPath || 'documents', name, text),
+        9000,
+        '写入备份文件',
+      )
+    }
     ui.ok('已写入：' + path)
     loadSnaps()
   } catch (e: any) {
-    ui.err(e.message || '备份失败')
+    ui.err('导出失败（' + stage + '）：' + String((e && e.message) || e || '未知错误'))
   } finally {
     busy.value = false
   }
@@ -736,9 +749,10 @@ onUnmounted(() => {
       </div>
       <div v-else class="field">
         <label>备份位置</label>
-        <p class="hint">
-          安卓上不用先选目录：备份会自动写到「文件管理 → 下载 → BiliLite」，WPS / 网盘能直接找到；
-          点「立即备份」也会在【下载/BiliLite】留一份（保留最近 14 份）。
+        <p class="hint" data-backup-hint>
+          安卓上不用先选目录：点「导出全部数据」会把备份写到「文件管理 → 下载 → BiliLite」，
+          WPS / 网盘能直接找到；写不进去时会退到 App 缓存并弹出系统「保存到」面板。
+          「立即备份」只存在本机 App 里（不上传到下载目录），最近保留 7 份。
         </p>
       </div>
       <div class="field">

@@ -541,3 +541,10 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - 旧 0.4.104 拍下的「每日自动 / 导入前 / 恢复前」快照仍在列表里可恢复；旧备份（schema 1/2/3）仍可导入。
 - 验收：`tools/browser/check-backup.mjs` 50/50（纯手动语义：首次/重载不自动拍、立即备份、导出、合并/覆盖、导入与恢复前不自动拍、只留 7 份、副本提示）；回归 check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-countup 37/37、check-sidepomo 23/23、check-update 17/17、check-play99 8/8、check-login98 15/15、check-noach 13/13。
 - APK：`BiliLite-0.4.105-debug.apk`，7,640,156 B，sha256 `88d7ca71db661388cbbd7ff078cae46d0da804af2e0f2e755f592764b39591d3`，versionCode 109 / 0.4.105。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.105-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.105-restore)。详见 [docs/135-取消自动备份.md](docs/135-取消自动备份.md)。
+
+## 修复无法导出备份（0.4.106）
+
+- 用户 12/15 反馈：0.4.105 里点「导出全部数据」按钮一直转圈、不成功也不报错。根因是安卓导出链路上的原生 await 都没有超时——`BackupStore.savePublic`（MediaStore 写 `下载/BiliLite/`）、`Filesystem.writeFile`、尤其是 `Share.share()`（要等系统「保存到」面板返回才 settle，用户不选就一直等）——任一挂住 `busy` 就永远为 true，`finally` 不执行。
+- 修法：新增 `app/src/utils/withTimeout.ts`；导出全链路加超时（写下载目录 8s / 原生 `savePublic` 6s / 写文件 5s / 回退路径 9s）；**`Share` 面板不再阻塞导出**（打开后最多等 1.5s 判断是否立刻失败即返回路径）；失败/超时弹**红色「导出失败（阶段）：原因」**（阶段：打包数据 / 写入「下载/BiliLite」 / 写入备份文件），按钮一定恢复可点；顺手修正「备份位置」旧文案（导出才写下载目录，立即备份只存本机）。
+- 验收：`tools/build/test-timeout.mjs` 8/8；`tools/browser/check-backup.mjs` **55/55**（新增 5 条失败/超时断言）；回归 check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-countup 37/37、check-sidepomo 23/23、check-update 17/17、check-play99 8/8、check-login98 15/15、check-noach 13/13。
+- APK：`BiliLite-0.4.106-debug.apk`，7,641,184 B，sha256 `e81c8ec2ef38b090616662a377e3ed3f10372fac34313f5b5ddb57695a1e60d2`，versionCode 110 / 0.4.106。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.106-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.106-restore)。详见 [docs/136-修复无法导出备份.md](docs/136-修复无法导出备份.md)。

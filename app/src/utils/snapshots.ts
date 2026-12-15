@@ -13,6 +13,7 @@
 import { Capacitor } from '@capacitor/core'
 import { bili } from '@/bridge'
 import { collectBackup, describeBackup, applyBackup, applyBackupPrefs } from './backup'
+import { withTimeout } from './withTimeout'
 
 export type SnapReason = 'auto' | 'manual' | 'before-import' | 'before-restore' | 'before-reset'
 
@@ -72,7 +73,7 @@ async function appVersion(): Promise<string> {
     /* 忽略：取不到版本号不影响备份 */
   }
   // 浏览器预览里 mock 桥不报版本号：用当前构建版本兜底，保证文件名与 payload.version 一致
-  return '0.4.105'
+  return '0.4.106'
 }
 
 async function buildPayload(): Promise<any> {
@@ -262,7 +263,7 @@ export async function listPublicCopies(): Promise<PublicCopyInfo[]> {
       .sort((a, b) => b.at - a.at)
   }
   try {
-    const res = await bili.backup.listPublic?.()
+    const res = await withTimeout(Promise.resolve(bili.backup.listPublic?.()), 4000, '读取备份副本列表')
     return ((res && res.items) || []).slice().sort((a, b) => Number(b.at) - Number(a.at)) as PublicCopyInfo[]
   } catch {
     return []
@@ -277,7 +278,9 @@ async function prunePublicCopies() {
   }
   try {
     const items = await listPublicCopies()
-    for (const it of items.slice(PUBLIC_KEEP)) await bili.backup.deletePublic?.(it.name)
+    for (const it of items.slice(PUBLIC_KEEP)) {
+      await withTimeout(Promise.resolve(bili.backup.deletePublic?.(it.name)), 3000, '删除旧备份副本').catch(() => {})
+    }
   } catch {
     /* 忽略 */
   }
@@ -295,8 +298,11 @@ export async function writePublicCopy(text: string, version: string, at = Date.n
       return { path: `Download/BiliLite/${name}`, name }
     }
     if (!bili.backup.savePublic) return null
-    const res = await bili.backup.savePublic(name, text)
-    await prunePublicCopies()
+    // 0.4.106：原生写入可能卡住（MediaStore 在个别平板上慢/挂），超时就当写不进，交给回退路径
+    const res = await withTimeout(bili.backup.savePublic(name, text), 8000, '写入「下载/BiliLite」')
+    // 原生失败时 android.ts 会退到应用缓存并返回「应用缓存/xxx」——这种不算写进下载目录，交给回退路径弹「保存到」面板
+    if (!res || !res.path || String(res.path).startsWith('应用缓存/')) return null
+    await withTimeout(prunePublicCopies(), 6000, '清理旧备份副本').catch(() => {})
     notifyBackupChanged()
     return { path: res.path || `Download/BiliLite/${name}`, name: res.name || name }
   } catch {

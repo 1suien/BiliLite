@@ -1,12 +1,12 @@
 {
-  "versionCode": 109,
-  "versionName": "0.4.105",
-  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.105-restore/BiliLite-0.4.105-debug.apk",
-  "sha256": "88d7ca71db661388cbbd7ff078cae46d0da804af2e0f2e755f592764b39591d3",
-  "size": 7640156,
-  "publishedAt": "2026-12-15T06:12:26+08:00",
+  "versionCode": 110,
+  "versionName": "0.4.106",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.106-restore/BiliLite-0.4.106-debug.apk",
+  "sha256": "e81c8ec2ef38b090616662a377e3ed3f10372fac34313f5b5ddb57695a1e60d2",
+  "size": 7641184,
+  "publishedAt": "2026-12-15T06:34:06+08:00",
   "notes": [
-    "全部数据备份改为纯手动：去掉每日自动快照、导入/恢复前自动快照与自动写下载目录副本",
-    "设置 → 数据：「立即备份」手动拍快照（留 7 份）；「导出全部数据」才写 下载/BiliLite"
+    "修复导出备份卡住：全链路超时 + 失败提示带阶段",
+    "设置 → 数据：导出不再一直转圈；失败会显示「导出失败（阶段）：原因」"
   ]
 }
