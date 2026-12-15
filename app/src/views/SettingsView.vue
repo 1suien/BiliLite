@@ -65,7 +65,7 @@ const conf = computed(() => settings.settings)
 const busy = ref(false)
 
 /** 本机构建版本兜底（真实版本号以桥上报为准，见 dataVersion） */
-const DATA_VERSION = '0.4.112'
+const DATA_VERSION = '0.4.113'
 
 /** 数据概览：各表条数与总条数（进页面时刷新） */
 const overview = ref<{ rows: { label: string; count: number }[]; total: number } | null>(null)

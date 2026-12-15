@@ -598,3 +598,11 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - 限制：真机需确认透明叠层与位置同步（无真机只能编译 + mock 验证）；原生模式「卡顿自动降档」不生效，可用清晰度 chip 手动切；原生模式网页字幕层不显示。
 - 验证：`check-embedded112.mjs` 27/27；回归 check-play99 8/8、check-resume107 17/17、check-learn108 23/23、check-learn109 21/21、check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-countup 35/35、check-sidepomo 19/19、check-update 17/17、check-login98 15/15、check-noach 13/13、check-backup 55/55。
 - APK：`BiliLite-0.4.112-debug.apk`，7,653,084 B，sha256 `f762bab0f55b98136a4f344fcb085629b248da674350ae5ac0f34250e42c6322`，versionCode 116 / 0.4.112。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.112-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.112-restore)。详见 [docs/142-嵌入式原生ExoPlayer.md](docs/142-嵌入式原生ExoPlayer.md)。
+
+
+## 修复嵌入式播放「背景是黑的」（0.4.113）
+
+- 0.4.112 让 `body` 背景透明（为了露出下面的原生 ExoPlayer 画面）后，传给原生容器的「页面底色」读到的是透明黑 `rgba(0, 0, 0, 0)` → 被解析成 `#000000` → 页面四周（侧栏外、右边缘、顶部）整片黑，浅色主题最明显。
+- 0.4.113 把底色改成读主题变量 `--bg`（深色 `#0a0a0b` / 浅色 `#f6f6f7`），并在加 `native-video-on` 之前就量好传给适配器；`pageBg()` 也忽略 alpha=0 的透明结果。
+- 验证：`check-embedded112.mjs` 30/30（新增深色/浅色底色断言）；回归 check-play99 8/8、check-resume107 17/17、check-learn108 23/23、check-learn109 21/21、check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-countup 35/35、check-sidepomo 19/19、check-update 17/17、check-login98 15/15、check-noach 13/13、check-backup 55/55。
+- APK：`BiliLite-0.4.113-debug.apk`，7,653,185 B，sha256 `ad6eba0470c7813337708f1b1c3328eeb8a48ee4ce47aafaa915b47770b2ca5f`，versionCode 117 / 0.4.113。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.113-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.113-restore)。详见 [docs/143-修复嵌入式播放背景变黑.md](docs/143-修复嵌入式播放背景变黑.md)。

@@ -1,12 +1,12 @@
 {
-  "versionCode": 116,
-  "versionName": "0.4.112",
-  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.112-restore/BiliLite-0.4.112-debug.apk",
-  "sha256": "f762bab0f55b98136a4f344fcb085629b248da674350ae5ac0f34250e42c6322",
-  "size": 7653084,
-  "publishedAt": "2026-12-15T11:12:36+08:00",
+  "versionCode": 117,
+  "versionName": "0.4.113",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.113-restore/BiliLite-0.4.113-debug.apk",
+  "sha256": "ad6eba0470c7813337708f1b1c3328eeb8a48ee4ce47aafaa915b47770b2ca5f",
+  "size": 7653185,
+  "publishedAt": "2026-12-15T11:37:53+08:00",
   "notes": [
-    "原生 ExoPlayer 嵌进播放区播放（不跳全屏页）：起播快、拖动准，网页控制条/笔记/分P/简介都在",
-    "设置 → 播放 → 播放内核：可切「仅网页播放器」；原生失败自动回退网页播放器"
+    "修复嵌入式原生播放「背景是黑的」：页面底色改成跟随主题（深色 #0a0a0b / 浅色 #f6f6f7）",
+    "设置 → 播放 → 播放内核：自动（原生优先）/ 仅网页播放器"
   ]
 }

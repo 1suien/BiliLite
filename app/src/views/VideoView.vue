@@ -35,7 +35,7 @@ import { useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
 import { useMiniStore } from '@/stores/mini'
 import { nativePlayer } from '@/plugins/nativePlayer'
-import { createNativeStagePlayer } from '@/plugins/nativeStagePlayer'
+import { createNativeStagePlayer, pageBg } from '@/plugins/nativeStagePlayer'
 import type { CommentItem, SubtitleCue, SubtitleTrack, VideoDetail, VideoPage } from '@/types'
 
 const route = useRoute()
@@ -546,7 +546,9 @@ async function startNativeEmbedded(start: number): Promise<boolean> {
   const el = videoEl.value
   const stage = (el && (el.closest('.player-stage') as HTMLElement | null)) || null
   if (!el || !stage) return false
-  const adapter = createNativeStagePlayer({ video: el, stage, hooks: playerHooks() })
+  // 0.4.113：页面底色必须在加 native-video-on（body 变透明）之前量，否则量到的是透明黑
+  const stageBg = pageBg()
+  const adapter = createNativeStagePlayer({ video: el, stage, hooks: playerHooks(), bg: stageBg })
   if (!adapter) return false
   clearStartupWatchdog()
   try {

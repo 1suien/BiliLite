@@ -52,14 +52,26 @@ export function pickNativeSources(src: any): PickedSources | null {
   return { videoUrls, audioUrls: urlsOf(a) }
 }
 
-/** 当前页面背景色（喂给原生容器，让 WebView 透明的地方和页面底色一致） */
-function pageBg(): string {
+/**
+ * 当前页面背景色（喂给原生容器，让 WebView 透明的地方和页面底色一致）。
+ *
+ * 0.4.113：不能只读 body 的 computed backgroundColor —— 进嵌入播放时 body 已经被
+ * html.native-video-on 改成 transparent（rgba(0, 0, 0, 0)），老实现会把它解析成
+ * #000000 交给原生，于是页面 body 露出的地方整片黑（用户反馈「背景是黑的」）。
+ * 现在优先读主题变量 --bg（#f6f6f7 / #0a0a0b），并忽略全透明结果。
+ */
+export function pageBg(): string {
   try {
+    const varBg = String(getComputedStyle(document.documentElement).getPropertyValue('--bg') || '').trim()
+    if (/^#[0-9a-f]{6}$/i.test(varBg)) return varBg.toLowerCase()
     const raw = String(getComputedStyle(document.body).backgroundColor || '').trim()
-    const m = raw.match(/rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/i)
+    const m = raw.match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s/]+([\d.]+))?\s*\)/i)
     if (m) {
-      const hex = (n: string) => Math.max(0, Math.min(255, parseInt(n, 10))).toString(16).padStart(2, '0')
-      return '#' + hex(m[1]) + hex(m[2]) + hex(m[3])
+      const alpha = m[4] === undefined ? 1 : Number(m[4])
+      if (alpha > 0.01) {
+        const hex = (n: string) => Math.max(0, Math.min(255, parseInt(n, 10))).toString(16).padStart(2, '0')
+        return '#' + hex(m[1]) + hex(m[2]) + hex(m[3])
+      }
     }
     if (/^#[0-9a-f]{3,8}$/i.test(raw)) return raw
   } catch {}
@@ -72,6 +84,8 @@ export interface CreateNativeStageOptions {
   video: HTMLVideoElement
   stage: HTMLElement | null
   hooks?: DashPlayerHooks
+  /** 0.4.113：页面底色（调用方在加 native-video-on 之前先算好传进来；不传则现算） */
+  bg?: string
 }
 
 export function createNativeStagePlayer(opts: CreateNativeStageOptions): DashPlayer | null {
@@ -222,7 +236,7 @@ export function createNativeStagePlayer(opts: CreateNativeStageOptions): DashPla
           muted: !!o.muted,
           autoplay: o.autoplay !== false,
           rect: rectNow(),
-          bg: pageBg(),
+          bg: opts.bg || pageBg(),
         })
       } catch (e: any) {
         throw new Error(String((e && e.message) || e || '原生播放启动失败'))

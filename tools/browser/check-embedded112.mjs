@@ -268,17 +268,17 @@ async function main() {
       return v ? { t: Number(v.currentTime.toFixed(2)), paused: v.paused, src: !!v.currentSrc } : null
     })
     const toastText = () => page.evaluate(() => Array.from(document.querySelectorAll('.toast, .toasts div')).map((e) => (e.textContent || '').trim()).join(' | '))
-    const shot = async (name) => {
+    const shot = async (name, bg = '#0f0f0f') => {
       // 先把鼠标移到画面上，让控制条显示出来再拍
       await page.mouse.move(400, 300)
       await wait(280)
       // 页面背景在 native-video-on 下是透明的（真实设备由原生容器垫底），截图时临时补个底色
-      await page.evaluate(() => {
+      await page.evaluate((bgColor) => {
         const st = document.createElement('style')
         st.id = '__shot_bg'
-        st.textContent = 'html.native-video-on, html.native-video-on body { background:#0f0f0f !important } html.native-video-on .player-stage { background:#000 !important } html.native-video-on .player-wrap { border-color:#000 !important }'
+        st.textContent = `html.native-video-on, html.native-video-on body { background:${bgColor} !important } html.native-video-on .player-stage { background:#000 !important } html.native-video-on .player-wrap { border-color:${bgColor} !important }`
         document.head.appendChild(st)
-      })
+      }, bg)
       await page.screenshot({ path: `${OUT}/${name}` })
       await page.evaluate(() => document.getElementById('__shot_bg')?.remove())
     }
@@ -313,6 +313,8 @@ async function main() {
       !!c1.start[0] && c1.start[0].videoUrl === true && c1.start[0].videoUrls >= 1 && c1.start[0].at === 0 && c1.start[0].rect.w > 200 && c1.start[0].rect.h > 100 && /^#/.test(String(c1.start[0].bg || '')),
       JSON.stringify(c1.start[0] || null)
     )
+    // 0.4.113：深色主题下底色应是主题 --bg(#0a0a0b)，不是透明黑 #000000
+    check('深色主题：embedStart 背景色 = 主题底色 #0a0a0b', c1.start[0] && c1.start[0].bg === '#0a0a0b', `bg=${c1.start[0] && c1.start[0].bg}`)
     const htmlCls = await page.evaluate(() => document.documentElement.className)
     check('html 加上 native-video-on（WebView 变透明）', /native-video-on/.test(htmlCls), htmlCls)
     const stageBg = await page.evaluate(() => {
@@ -426,6 +428,24 @@ async function main() {
     check('从继续学习回来 → 新 embedStart 的 at ≈ 上次位置', (c4.start || []).length === 3 && reAt >= 1 && Math.abs(reAt - posLeave) < 4, `at=${reAt} / 上次 ${posLeave.toFixed(2)}s`)
     check('出现续播提示「已从上次看到」', /已从上次看到/.test(tip), tip)
     await shot('2-resume-tip.png')
+
+    // 9.5) 0.4.113：切浅色主题再进播放页 → embedStart 背景色应跟着变浅（#f6f6f7）
+    await go('#/settings')
+    await skipSplash(page)
+    const lightChip = page.locator('button.chip', { hasText: '浅色' }).first()
+    await lightChip.click()
+    await wait(300)
+    const themeNow = await page.evaluate(() => document.documentElement.dataset.theme || '')
+    check('切到浅色主题（html[data-theme=light]）', themeNow === 'light', `theme=${themeNow}`)
+    await page.goto('about:blank')
+    await page.goto(`${BASE}?mock=1#/video/${BVID}`, { waitUntil: 'domcontentloaded' })
+    await skipSplash(page)
+    // 新文档（about:blank 后重新进）→ __embedCalls 重新从 0 计
+    await page.waitForFunction(() => (window.__embedCalls && window.__embedCalls.start || []).length >= 1, null, { timeout: 25000 }).catch(() => {})
+    await wait(900)
+    const cLight = await embedCalls()
+    check('浅色主题：embedStart 背景色 = #f6f6f7（不再漆黑）', cLight.start[0] && cLight.start[0].bg === '#f6f6f7', `bg=${cLight.start[0] && cLight.start[0].bg}`)
+    await shot('5-light-bg.png', '#f6f6f7')
 
     // 10) 设置切「仅网页播放器」→ 不调 embed*，网页播放器正常播
     await go('#/settings')

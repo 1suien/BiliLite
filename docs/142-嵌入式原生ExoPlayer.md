@@ -136,3 +136,8 @@ cd app/android && JAVA_HOME=/opt/toolchain/jdk17 PATH=/opt/toolchain/jdk17/bin:/
   -Pandroid.aapt2FromMavenOverride=/opt/toolchain/aapt2-bin/aapt2 \
   -Dorg.gradle.jvmargs="-Xmx1000m -XX:MaxMetaspaceSize=320m" --max-workers=2 --offline
 ```
+
+
+## 九、后续（0.4.113）
+
+用户反馈「背景是黑的」：`native-video-on` 让 body 透明之后，`pageBg()` 读到的是 `rgba(0, 0, 0, 0)` 被解析成 `#000000` 传给原生容器，页面四周（侧栏外、右边缘、顶部）露出黑底。0.4.113 把底色改成主题变量 `--bg`（深色 `#0a0a0b` / 浅色 `#f6f6f7`），并在加透明类之前先量好传进适配器；`check-embedded112` 扩到 30/30（新增深色/浅色底色断言）。详见 [143-修复嵌入式播放背景变黑.md](143-修复嵌入式播放背景变黑.md)。
