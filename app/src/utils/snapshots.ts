@@ -73,7 +73,7 @@ async function appVersion(): Promise<string> {
     /* 忽略：取不到版本号不影响备份 */
   }
   // 浏览器预览里 mock 桥不报版本号：用当前构建版本兜底，保证文件名与 payload.version 一致
-  return '0.4.107'
+  return '0.4.108'
 }
 
 async function buildPayload(): Promise<any> {

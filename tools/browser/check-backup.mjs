@@ -23,7 +23,7 @@ const argv = process.argv.slice(2)
 const argPort = argv.indexOf('--port')
 const PORT = argPort >= 0 ? Number(argv[argPort + 1]) : 4211
 const BASE = `http://127.0.0.1:${PORT}/`
-const VER = '0.4.106'
+const VER = JSON.parse(readFileSync(resolve(ROOT, 'app/package.json'), 'utf8')).version
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
 function browserEnv() {

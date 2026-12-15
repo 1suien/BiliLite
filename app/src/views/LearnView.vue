@@ -1,23 +1,22 @@
 <script setup lang="ts">
 /**
- * 学习页：概览统计 + 今日习惯 + 专注面板 + 学习进度 / 学习清单
+ * 学习页：概览统计 + 专注目标/记录 + 继续学习横排
  * 还原自 reference/decompiled/js/LearnView-ByneIRdr.js 的 LearnView 组件。
  *
- * 说明：原页面没有 tab 切换（概览/专注/记录都同时铺在页面上），
- * 只有底部「学习进度 / 学习清单」两个 tab。
+ * 本机 0.4.108：删掉「专注目标的计时区」与「学习进度/学习清单」两块（番茄钟统一走左侧栏/全屏圆环，
+ * 看完没看完的视频统一看顶部「继续学习」横排，卡片右上角加了删除按钮）。
  */
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
 import BiliImage from '@/components/BiliImage.vue'
-import EmptyBlock from '@/components/EmptyBlock.vue'
 import FocusPanel from '@/components/FocusPanel.vue'
 import FocusRecords from '@/components/FocusRecords.vue'
 import { usePomodoroStore } from '@/stores/pomodoro'
 import { useLearnStore } from '@/stores/learn'
 import { useUiStore } from '@/stores/ui'
 import { db } from '@/db'
-import { formatClock, relativeTime } from '@/utils/format'
+import { formatClock } from '@/utils/format'
 import type { ProgressRecord } from '@/types'
 
 const router = useRouter()
@@ -25,16 +24,13 @@ const learn = useLearnStore()
 const ui = useUiStore()
 const pomo = usePomodoroStore()
 
-const tab = ref<'recent' | 'shelf'>('recent')
 /** 本地数据读完之前先显示 loading */
 const ready = ref(false)
 
-const recent = computed(() => learn.listByVideo.slice(0, 40))
 /** 本机 0.4.107：学习页顶部「继续学习」横排（看到一半、没看完的视频，最近 6 个） */
 const continueList = computed(() =>
   learn.listByVideo.filter((p) => !p.completed && (p.seconds || 0) > 3).slice(0, 6),
 )
-const shelf = computed(() => learn.shelf)
 /** 观看进度 0~1 */
 function progressOf(p: ProgressRecord) {
   return p.duration ? Math.min(1, p.seconds / p.duration) : 0
@@ -45,7 +41,7 @@ function openVideo(p: ProgressRecord) {
 }
 
 async function removeRecord(p: ProgressRecord) {
-  if (!(await ui.confirm('删除这条学习记录？', '删除后该视频的进度会清零。'))) return
+  if (!(await ui.confirm('删除这条学习记录？', '删除后该视频的进度会清零，也不再出现在「继续学习」里。'))) return
   try {
     await db.progress.delete(p.key)
     await learn.init(true)
@@ -69,24 +65,36 @@ onMounted(async () => {
 
 <template>
   <div>
-    <!-- 本机 0.4.107：继续学习横排（借鉴别人的软件：退出后下次点一下就能接着看） -->
+    <!-- 本机 0.4.107：继续学习横排（借鉴别人的软件：退出后下次点一下就能接着看）；0.4.108 每张卡加删除按钮 -->
     <section v-if="ready && continueList.length" class="continue-sec" data-continue-row>
       <div class="continue-head">
         <h2>继续学习</h2>
-        <span class="muted">看到一半的视频，点一下接着上次的进度看</span>
+        <span class="muted">看到一半的视频，点一下接着上次的进度看；右上角可以删除这条观看记录</span>
       </div>
       <div class="continue-scroll">
-        <button
+        <div
           v-for="p in continueList"
           :key="p.key"
           class="continue-card"
           data-continue-card
+          role="button"
+          tabindex="0"
           :title="`继续播放：${p.title || p.bvid}`"
           @click="openVideo(p)"
+          @keydown.enter="openVideo(p)"
         >
           <div class="continue-thumb">
             <BiliImage :src="p.cover" :alt="p.title || p.bvid" />
             <span class="continue-badge">{{ Math.round(progressOf(p) * 100) }}%</span>
+            <button
+              class="continue-del"
+              data-continue-del
+              title="删除这条观看记录"
+              aria-label="删除这条观看记录"
+              @click.stop="removeRecord(p)"
+            >
+              <Icon name="trash" :size="13" />
+            </button>
           </div>
           <div class="continue-info">
             <div class="continue-title clamp-1">{{ p.title || p.bvid }}</div>
@@ -95,120 +103,30 @@ onMounted(async () => {
             </div>
             <div class="progress thin"><i :style="{ width: (progressOf(p) * 100).toFixed(1) + '%' }" /></div>
           </div>
-        </button>
+        </div>
       </div>
     </section>
 
     <FocusPanel />
 
-    <div class="learn-lower">
-      <div class="learn-main">
-        <div class="tabs">
-      <button :class="['tab', { on: tab === 'recent' }]" @click="tab = 'recent'">
-        学习进度（{{ recent.length }}）
-      </button>
-      <button :class="['tab', { on: tab === 'shelf' }]" @click="tab = 'shelf'">
-        学习清单（{{ shelf.length }}）
-      </button>
-    </div>
-
-    <template v-if="ready">
-      <!-- 学习进度 -->
-      <template v-if="tab === 'recent'">
-        <div v-if="recent.length" style="display: flex; flex-direction: column; gap: 4px">
-          <div v-for="p in recent" :key="p.key" class="rowitem" @click="openVideo(p)">
-            <BiliImage :src="p.cover" :alt="p.title" />
-            <div class="info grow">
-              <div class="t clamp-1">{{ p.title || p.bvid }}</div>
-              <div class="d">
-                {{ p.upName || '未知 UP' }} · 已看 {{ formatClock(Math.floor(p.seconds)) }} /
-                {{ formatClock(p.duration) }} · {{ relativeTime(p.updatedAt || 0) }}
-              </div>
-              <div class="progress thin">
-                <i :style="{ width: (progressOf(p) * 100).toFixed(1) + '%' }" />
-              </div>
-            </div>
-            <span v-if="p.completed" class="chip on" style="flex: none">
-              <Icon name="check" :size="12" /> 完成
-            </span>
-            <span v-else class="chip plain" style="flex: none">
-              {{ Math.round(progressOf(p) * 100) }}%
-            </span>
-            <button class="btn sm ghost" style="flex: none" @click.stop="removeRecord(p)">
-              <Icon name="trash" :size="13" />
-            </button>
-          </div>
-        </div>
-        <EmptyBlock
-          v-else
-          icon="chart"
-          title="还没有学习记录"
-          desc="打开任意视频播放几秒，进度就会自动记录在这里。"
-        >
-          <button class="btn primary" @click="router.push('/search')">去搜索找视频</button>
-        </EmptyBlock>
-      </template>
-
-      <!-- 学习清单 -->
-      <template v-else>
-        <div v-if="shelf.length" style="display: flex; flex-direction: column; gap: 4px">
-          <div
-            v-for="item in shelf"
-            :key="item.bvid"
-            class="rowitem"
-            @click="router.push({ name: 'video', params: { bvid: item.bvid } })"
-          >
-            <BiliImage :src="item.cover" :alt="item.title" />
-            <div class="info grow">
-              <div class="t clamp-1">{{ item.title }}</div>
-              <div class="d">
-                {{ item.upName || '未知 UP' }} · 加入于 {{ relativeTime(item.at || 0) }}
-              </div>
-            </div>
-            <button class="btn sm ghost" style="flex: none" @click.stop="learn.shelfToggle(item)">
-              <Icon name="x" :size="13" /> 移除
-            </button>
-          </div>
-        </div>
-        <EmptyBlock
-          v-else
-          icon="book"
-          title="学习清单是空的"
-          desc="在视频页点「加入学习清单」，把要学的视频攒起来。"
-        />
-      </template>
-    </template>
-
-        <div v-else class="panel row" style="gap: 10px">
-          <span class="spinner" />
-          <span class="dim">读取本地数据…</span>
-        </div>
-      </div>
-      <aside class="learn-side">
-        <FocusRecords />
-      </aside>
+    <!-- 本机 0.4.108：只保留「专注记录」（学习进度/学习清单区已删，进度看顶部继续学习） -->
+    <div class="learn-records">
+      <FocusRecords />
     </div>
   </div>
 </template>
 
 <style scoped>
-.learn-lower {
-  display: grid;
-  grid-template-columns: minmax(0, 1.62fr) minmax(300px, 1fr);
-  gap: 16px;
-  align-items: start;
+.learn-records {
+  min-width: 0;
+  margin-top: 16px;
 }
-.learn-main { min-width: 0; }
-.learn-side { min-width: 0; }
-.learn-side :deep(.rec) {
+.learn-records :deep(.rec) {
   max-height: 560px;
   display: flex;
   flex-direction: column;
 }
-.learn-side :deep(.rec-scroll) { overflow: auto; }
-@media (max-width: 900px) {
-  .learn-lower { grid-template-columns: minmax(0, 1fr); }
-}
+.learn-records :deep(.rec-scroll) { overflow: auto; }
 
 /* ---------- 继续学习横排（本机 0.4.107） ---------- */
 .continue-sec {
@@ -253,6 +171,10 @@ onMounted(async () => {
   border-color: var(--brand-line);
   background: var(--card-hover);
 }
+.continue-card:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
 .continue-thumb {
   position: relative;
   width: 100%;
@@ -271,6 +193,28 @@ onMounted(async () => {
   color: #fff;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
+}
+/* 本机 0.4.108：删除这条观看记录（右上角小圆按钮，不触发卡片跳转） */
+.continue-del {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: #000000a6;
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.13s, color 0.13s;
+}
+.continue-del:hover {
+  background: var(--danger, #e5484d);
+  color: #fff;
 }
 .continue-info {
   min-width: 0;

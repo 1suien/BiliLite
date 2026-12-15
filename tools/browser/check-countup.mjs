@@ -1,15 +1,16 @@
 /**
- * 0.4.103 正计时 + 侧栏展开全部功能
+ * 0.4.103 正计时 + 侧栏展开全部功能（0.4.108 起学习页计时区已删，全部走侧栏）
  * 用法：node tools/browser/check-countup.mjs [--port 4243] [--headed]
  *
  * 断言：
- *  - 默认番茄钟：模式按钮两个，圆环不是 stopwatch，25:00
- *  - 切正计时：秒表模式（不画进度环）、00:00、状态文案「正计时」、学习页按钮「开始专注」
- *  - 侧栏展开面板：模式（正计时选中）、目标下拉、时长输入隐藏、主按钮、全屏按钮
- *  - 正计时开始后走秒（用 page.clock 快进 33 秒）；计时中模式按钮禁用
- *  - 学习页/侧栏时钟一致；正计时结束要确认 → 写一条 completed=true、timer='countup' 的专注记录、不进休息
+ *  - 学习页旧计时区已删（无 .fh-right/[data-focus-clock]/.fh-ring）
+ *  - 默认番茄钟：25:00；展开面板：两个模式按钮、默认番茄钟选中、目标下拉、时长输入、全屏按钮
+ *  - 切正计时：秒表容器显示、不显示时长输入、00:00、主按钮「开始专注」、状态带「正计时」
+ *  - 正计时开始后走秒（page.clock 快进）；计时中模式按钮禁用
+ *  - 结束正计时要确认 → 写一条 completed=true、timer='countup'、≥30 秒的专注记录、不进休息
  *  - 不足 30 秒手动结束：不写记录、提示
- *  - 全屏按钮打开大圆环；无 console 错误
+ *  - 全屏按钮打开大圆环、Esc 关闭；切回番茄钟恢复倒计时
+ *  - 无 console 错误
  */
 import { chromium } from 'playwright'
 import { spawn } from 'node:child_process'
@@ -91,11 +92,19 @@ async function skipSplash(page) {
 
 const sideClock = async (page) =>
   (await page.evaluate(() => document.querySelector('[data-side-pomo-clock]')?.textContent || '')).trim()
-const learnClock = async (page) =>
-  (await page.evaluate(() => document.querySelector('[data-focus-clock]')?.textContent || '')).trim()
-const primaryLabel = async (page) =>
-  (await page.evaluate(() => document.querySelector('.fh-actions button.btn.primary')?.textContent || '')).trim()
 const bodyText = async (page) => page.evaluate(() => document.body.innerText)
+const pick = (page, sel) =>
+  page.evaluate((s) => {
+    const el = document.querySelector(s)
+    if (!el) return null
+    const r = el.getBoundingClientRect()
+    return {
+      visible: r.width > 0 && r.height > 0,
+      class: el.className || '',
+      disabled: !!el.disabled,
+      text: (el.textContent || '').replace(/\s+/g, ' ').trim(),
+    }
+  }, sel)
 async function readFocusSessions(page) {
   return page.evaluate(async () => {
     const list = await new Promise((resolve) => {
@@ -138,101 +147,81 @@ try {
   await skipSplash(page)
   await wait(600)
 
+  // 0) 学习页旧计时区已删（0.4.108）
+  const oldTimer = await page.evaluate(
+    () => !!document.querySelector('.fh-right') || !!document.querySelector('[data-focus-clock]') || !!document.querySelector('.fh-ring'),
+  )
+  check('学习页旧计时区已删（无 .fh-right/[data-focus-clock]/.fh-ring）', !oldTimer)
+
   // 1) 默认番茄钟
-  const modeCount = await page.evaluate(() => document.querySelectorAll('[data-focus-mode]').length)
-  const pomoActive = await page.evaluate(
-    () => document.querySelector('[data-focus-mode="pomodoro"]')?.className || '',
-  )
-  const ringIsStop = await page.evaluate(() => !!document.querySelector('.fh-ring.stopwatch'))
-  check('学习页有番茄钟/正计时两个模式按钮', modeCount === 2, `count=${modeCount}`)
-  check('默认选中番茄钟模式', pomoActive.includes('primary'), pomoActive)
-  check('番茄钟模式圆环不是秒表', !ringIsStop)
-  const pTimer = await learnClock(page)
-  check('番茄钟初始显示 25:00', pTimer === '25:00', pTimer)
-
-  // 2) 切到正计时
-  await page.click('[data-focus-mode="countup"]')
-  await wait(400)
-  const cntActive = await page.evaluate(
-    () => document.querySelector('[data-focus-mode="countup"]')?.className || '',
-  )
-  const ringStop = await page.evaluate(() => {
-    const r = document.querySelector('.fh-ring')
-    return !!r && r.classList.contains('stopwatch')
-  })
-  const c0 = await learnClock(page)
-  const s0 = await sideClock(page)
-  const txt0 = await bodyText(page)
-  check('正计时模式按钮变选中', cntActive.includes('primary'), cntActive)
-  check('正计时不画进度环（秒表圆）', ringStop)
-  check('正计时初始 00:00', c0 === '00:00', c0)
-  check('正计时文案出现', txt0.includes('正计时'), '')
-  check('学习页主按钮仍是「开始专注」', (await primaryLabel(page)).includes('开始专注'))
-  check('侧栏也切到秒表、显示 00:00', s0 === '00:00', s0)
-  await page.screenshot({ path: `${OUT}/1-countup-ready.png` })
-
-  // 3) 侧栏展开面板
+  check('侧栏初始显示 25:00', (await sideClock(page)) === '25:00', await sideClock(page))
   await page.click('[data-side-pomo-expand]')
   await wait(350)
-  const panel = await page.evaluate(() => {
+  const panel0 = await page.evaluate(() => {
     const el = document.querySelector('[data-side-pomo-panel]')
-    if (!el) return null
-    const r = el.getBoundingClientRect()
-    const modeBtn = document.querySelector('[data-side-pomo-mode="countup"]')
+    const r = el ? el.getBoundingClientRect() : null
     return {
-      visible: r.width > 0 && r.height > 0,
-      countupPrimary: (modeBtn?.className || '').includes('primary'),
+      visible: !!r && r.width > 0 && r.height > 0,
+      modeCount: document.querySelectorAll('[data-side-pomo-mode]').length,
+      pomoPrimary: (document.querySelector('[data-side-pomo-mode="pomodoro"]')?.className || '').includes('primary'),
       hasTarget: !!document.querySelector('[data-side-pomo-target]'),
       hasFocusInput: !!document.querySelector('[data-side-pomo-focus]'),
-      primary: (document.querySelector('[data-side-pomo-primary]')?.textContent || '').trim(),
       hasFull: !!document.querySelector('[data-side-pomo-full]'),
-      stopwatch: !!document.querySelector('[data-side-pomo-stopwatch]'),
     }
   })
-  check('侧栏展开面板可见', !!panel && panel.visible, JSON.stringify(panel))
-  check('面板里正计时选中', !!panel && panel.countupPrimary)
-  check('面板里有目标下拉', !!panel && panel.hasTarget)
-  check('正计时下不显示番茄时长输入', !!panel && !panel.hasFocusInput)
-  check('面板主按钮是「开始专注」', !!panel && panel.primary.includes('开始专注'), panel?.primary)
-  check('面板里有全屏按钮', !!panel && panel.hasFull)
-  check('侧栏秒表容器显示', !!panel && panel.stopwatch)
+  check('侧栏展开面板可见', panel0.visible, JSON.stringify(panel0))
+  check('面板里两个模式按钮', panel0.modeCount === 2, `count=${panel0.modeCount}`)
+  check('默认选中番茄钟', panel0.pomoPrimary)
+  check('番茄钟模式有目标下拉', panel0.hasTarget)
+  check('番茄钟模式显示时长输入', panel0.hasFocusInput)
+  check('面板里有全屏按钮', panel0.hasFull)
+
+  // 2) 切到正计时
+  await page.click('[data-side-pomo-mode="countup"]')
+  await wait(400)
+  const cntActive = await pick(page, '[data-side-pomo-mode="countup"]')
+  const stopwatch = await pick(page, '[data-side-pomo-stopwatch]')
+  const focusInput = await pick(page, '[data-side-pomo-focus]')
+  const primary0 = await pick(page, '[data-side-pomo-primary]')
+  const state0 = await pick(page, '[data-side-pomo-state]')
+  const c0 = await sideClock(page)
+  check('正计时模式按钮变选中', !!cntActive && cntActive.class.includes('primary'), cntActive?.class)
+  check('正计时显示秒表容器', !!stopwatch && stopwatch.visible)
+  check('正计时不显示番茄时长输入', !focusInput || !focusInput.visible)
+  check('正计时初始 00:00', c0 === '00:00', c0)
+  check('正计时主按钮仍是「开始专注」', !!primary0 && primary0.text.includes('开始专注'), primary0?.text)
+  check('正计时状态文案出现', (await bodyText(page)).includes('正计时'), state0?.text)
+  await page.screenshot({ path: `${OUT}/1-countup-ready.png` })
 
   // —— 冻结时钟，方便把 30 秒门槛测出来 ——
   await page.clock.install({ time: new Date() })
 
-  // 4) 用面板主按钮开始正计时
+  // 3) 用面板主按钮开始正计时
   await page.click('[data-side-pomo-primary]')
   await page.clock.runFor(1200)
-  const run1 = await learnClock(page)
-  const runSide = await sideClock(page)
+  const run1 = await sideClock(page)
   const running = await page.evaluate(() => {
-    const learnMode = document.querySelector('[data-focus-mode="pomodoro"]')
-    const sideMode = document.querySelector('[data-side-pomo-mode="pomodoro"]')
+    const pomoMode = document.querySelector('[data-side-pomo-mode="pomodoro"]')
     return {
-      learnDisabled: !!learnMode && learnMode.disabled,
-      sideDisabled: !!sideMode && sideMode.disabled,
+      pomoDisabled: !!pomoMode && pomoMode.disabled,
       state: (document.querySelector('[data-side-pomo-state]')?.textContent || '').trim(),
-      sub: (document.querySelector('.fh-sub')?.textContent || '').trim(),
       toggle: (document.querySelector('[data-side-pomo-toggle]')?.textContent || '').replace(/\s+/g, ''),
       primary: (document.querySelector('[data-side-pomo-primary]')?.textContent || '').trim(),
-      body: document.body.innerText,
     }
   })
   check('正计时开始后走秒（1 秒后 ≥ 1s）', secs(run1) >= 1, run1)
-  check('学习页/侧栏正计时一致', secs(run1) === secs(runSide), `${run1} vs ${runSide}`)
-  check('计时中模式按钮禁用（学习页/侧栏）', running.learnDisabled && running.sideDisabled)
-  check('正计时状态标签显示正计时中', running.state.includes('正计时'), running.state)
+  check('计时中模式按钮禁用', running.pomoDisabled)
+  check('状态标签显示正计时中', running.state.includes('正计时'), running.state)
   check('主按钮在运行中变为「结束专注」', running.primary.includes('结束专注'), running.primary)
   check('侧栏按钮显示暂停', running.toggle.includes('暂停'), running.toggle)
-  check('学习页副标题显示正计时中', running.sub.includes('正计时中'), running.sub)
   await page.screenshot({ path: `${OUT}/2-countup-running.png` })
 
   // 快进到 33 秒
   await page.clock.runFor(33000)
-  const run33 = await learnClock(page)
+  const run33 = await sideClock(page)
   check('快进后正计时走到 33 秒左右', secs(run33) >= 33 && secs(run33) <= 36, run33)
 
-  // 5) 结束正计时：要确认 → 写一条 completed 记录 → 不进休息
+  // 4) 结束正计时：要确认 → 写一条 completed 记录 → 不进休息
   const before = (await readFocusSessions(page)).length
   await page.click('[data-side-pomo-primary]')
   await page.clock.runFor(300)
@@ -258,17 +247,18 @@ try {
     JSON.stringify(last),
   )
   const afterTxt = await bodyText(page)
-  check('没有进入休息（页面无「休息中」/「休息」状态）', !afterTxt.includes('休息中'), '')
-  const afterState = await page.evaluate(() => (document.querySelector('[data-side-pomo-state]')?.textContent || '').trim())
-  check('侧栏回到「已暂停」', afterState.includes('已暂停'), afterState)
-  check('学习页主按钮回到「开始专注」', (await primaryLabel(page)).includes('开始专注'), await primaryLabel(page))
-  check('结束提示「已完成」/计入学习时长', /正计时结束|计入学习/.test(afterTxt), '')
+  check('没有进入休息（页面无「休息中」）', !afterTxt.includes('休息中'), '')
+  const afterState = await pick(page, '[data-side-pomo-state]')
+  check('侧栏回到「已暂停」', !!afterState && afterState.text.includes('已暂停'), afterState?.text)
+  const primary1 = await pick(page, '[data-side-pomo-primary]')
+  check('主按钮回到「开始专注」', !!primary1 && primary1.text.includes('开始专注'), primary1?.text)
+  check('结束提示「正计时结束」/计入学习时长', /正计时结束|计入学习/.test(afterTxt), '')
 
-  // 6) 不足 30 秒手动结束：不写记录
+  // 5) 不足 30 秒手动结束：不写记录
   const before2 = (await readFocusSessions(page)).length
-  await page.click('[data-side-pomo-toggle]')
+  await page.click('[data-side-pomo-primary]')
   await page.clock.runFor(3000)
-  await page.click('.fh-actions button.btn.primary')
+  await page.click('[data-side-pomo-primary]')
   await page.clock.runFor(300)
   await page.click('.overlay .modal .btn.danger')
   await page.clock.runFor(1200)
@@ -278,28 +268,35 @@ try {
   check('不足 30 秒不写记录', after2.length === before2, `${before2} -> ${after2.length}`)
   check('不足 30 秒有提示', txt2.includes('不到 30 秒') || txt2.includes('没有记进'), '')
 
-  // 7) 全屏按钮
+  // 6) 全屏按钮（侧栏）→ 学习页大圆环
   await page.click('[data-side-pomo-full]')
-  await page.clock.runFor(800)
+  await page.clock.runFor(900)
   const fullOpen = await page.evaluate(() => {
     const el = document.querySelector('.focus-full')
     return !!el && el.getBoundingClientRect().width > 0
   })
   check('「全屏」打开学习页大圆环', fullOpen)
+  const modeFull = await page.evaluate(() => document.querySelectorAll('[data-focus-modes-full] button').length)
+  check('全屏里仍有番茄钟/正计时两个按钮', modeFull === 2, `count=${modeFull}`)
   if (fullOpen) {
     await page.keyboard.press('Escape')
     await page.clock.runFor(400)
   }
 
-  // 8) 切回番茄钟模式
-  await page.click('[data-focus-mode="pomodoro"]')
+  // 7) 切回番茄钟模式
+  await page.click('[data-side-pomo-mode="pomodoro"]')
   await page.clock.runFor(500)
-  const backClock = await learnClock(page)
-  const backRing = await page.evaluate(() => {
-    const r = document.querySelector('.fh-ring')
-    return !!r && !r.classList.contains('stopwatch')
-  })
-  check('切回番茄钟后恢复倒计时圆环', backRing && /^\d{2}:\d{2}$/.test(backClock), backClock)
+  const backClock = await sideClock(page)
+  const backStop = await pick(page, '[data-side-pomo-stopwatch]')
+  const backFocus = await pick(page, '[data-side-pomo-focus]')
+  const backPomo = await pick(page, '[data-side-pomo-mode="pomodoro"]')
+  check(
+    '切回番茄钟后恢复倒计时（25:00 且非秒表）',
+    /^\d{2}:\d{2}$/.test(backClock) && (!backStop || !backStop.visible) && backClock === '25:00',
+    backClock,
+  )
+  check('切回番茄钟后重新显示时长输入', !!backFocus && backFocus.visible)
+  check('切回番茄钟后番茄钟按钮选中', !!backPomo && backPomo.class.includes('primary'))
   await page.screenshot({ path: `${OUT}/4-back-pomodoro.png` })
 
   check('无真实 console error / pageerror', errors.length === 0, errors.slice(0, 2).join(' | '))

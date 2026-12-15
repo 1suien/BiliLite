@@ -556,3 +556,9 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - 验收：新脚本 `tools/browser/check-resume107.mjs` **17/17**；回归 check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-countup 37/37、check-sidepomo 23/23、check-update 17/17、check-play99 8/8、check-login98 15/15、check-noach 13/13、check-backup 55/55。（旧 `check-automini.mjs` / `check-resume.mjs` 因 0.4.77 小窗改版与视频页分P选择器改版已过期，不在回归内。）
 - APK：`BiliLite-0.4.107-debug.apk`，7,642,478 B，sha256 `2403e86a469041c8487a8b61aca5e33101a632bf9f5d0baf254ca3f2d2c0348e`，versionCode 111 / 0.4.107。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.107-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.107-restore)。详见 [docs/137-退出续播与继续学习.md](docs/137-退出续播与继续学习.md)。
 
+## 学习页精简 + 继续学习删除按钮（0.4.108）
+
+- 用户要求：「继续学习添加删除按钮，删除画圈部分」。
+- 改动：①「继续学习」每张卡片右上角加删除按钮（确认后清掉该视频进度并从横排消失）；②删除「专注目标」卡右侧的计时区（番茄钟/正计时/圆环/开始/重置/时长/全屏——计时统一走左侧栏番茄钟和全屏圆环，目标行 ▶ 仍可开一轮）；③删除「学习进度 / 学习清单」两个 tab 与列表，学习页只剩 继续学习横排 → 今日统计 → 专注目标 → 专注记录。
+- 验收：`check-learn108.mjs` 23/23；适配 `check-countup`（重写为纯侧栏版 35/35）、`check-sidepomo` 19/19、`check-backup` 55/55（版本改为动态读取）；其余回归全过。
+- APK：`BiliLite-0.4.108-debug.apk`，7,640,207 B，sha256 `9acfc8203ae499e889c6a824a8b5415006b910cbe7087d06654ce33a2b2b56e5`，versionCode 112 / 0.4.108。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.108-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.108-restore)。详见 [docs/138-学习页精简与继续学习删除.md](docs/138-学习页精简与继续学习删除.md)。

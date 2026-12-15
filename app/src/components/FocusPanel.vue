@@ -8,14 +8,11 @@ import { useSettingsStore, makeFocusTarget } from '@/stores/settings'
 import { usePomodoroStore } from '@/stores/pomodoro'
 import { useLearnStore } from '@/stores/learn'
 import { useUiStore } from '@/stores/ui'
-import { formatClock } from '@/utils/format'
 
 /** 最多能建几个目标 */
 const MAX_TARGETS = 12
 /** 目标名字数上限 */
 const NAME_MAX = 12
-const MIN_MINUTES = 1
-const MAX_MINUTES = 180
 
 const pomo = usePomodoroStore()
 const settings = useSettingsStore()
@@ -30,10 +27,6 @@ const chipEdit = ref(false)
 const chipDraft = ref('')
 /** 正在改名的目标下标（-1 = 新增） */
 const editIndex = ref(-1)
-/** 时长设置展开 */
-const showSettings = ref(false)
-const focusDraft = ref(pomo.focusMin)
-const breakDraft = ref(pomo.breakMin)
 /** 全屏圆环 */
 const full = ref(false)
 const rootEl = ref<any>(null)
@@ -56,21 +49,6 @@ const percent = computed(() => {
   const done = Math.max(0, Math.min(total, total - left))
   return Math.round((done / total) * 100)
 })
-/** 顶部状态文案 */
-const statusText = computed(() => {
-  if (pomo.clockMode === 'countup') {
-    const n = (pomo.task && pomo.task.name) || ''
-    if (pomo.running) return n ? `${n} · 正计时中` : '正计时中（未绑定目标）'
-    return n || '正计时：选一个目标开始'
-  }
-  if (pomo.mode === 'break') {
-    return pomo.running ? '休息中 · 起来走两步' : '休息时间'
-  }
-  const name = (pomo.task && pomo.task.name) || ''
-  if (pomo.running) return name ? `${name} · 正在专注` : '正在专注（未绑定目标）'
-  return name || '选一个目标开始'
-})
-
 function openBind() {
   bindName.value = (pomo.task && pomo.task.name) || ''
   chipEdit.value = false
@@ -151,42 +129,6 @@ function unbind() {
   bindOpen.value = false
 }
 
-const clampMinutes = (v: any) =>
-  Math.max(MIN_MINUTES, Math.min(MAX_MINUTES, Math.round(Number(v) || MIN_MINUTES)))
-
-/** 应用时长设置（计时中不允许改） */
-function applyDurations() {
-  if (pomo.running) {
-    ui.toast('计时进行中不能改时长，先暂停')
-    focusDraft.value = pomo.focusMin
-    breakDraft.value = pomo.breakMin
-    return
-  }
-  const f = clampMinutes(focusDraft.value)
-  const b = clampMinutes(breakDraft.value)
-  focusDraft.value = f
-  breakDraft.value = b
-  pomo.setDurations({ focusMin: f, breakMin: b })
-  pomo.reset()
-}
-
-function onDurationInput(which: 'focus' | 'break', e: Event) {
-  const v = Number((e.target as HTMLInputElement).value)
-  if (which === 'focus') focusDraft.value = v
-  else breakDraft.value = v
-  applyDurations()
-}
-
-function reset4520() {
-  focusDraft.value = 45
-  breakDraft.value = 20
-  applyDurations()
-}
-
-function toggleSettings() {
-  showSettings.value = !showSettings.value
-}
-
 function toggleFull() {
   full.value = !full.value
 }
@@ -200,7 +142,6 @@ function onKeydown(e: KeyboardEvent) {
     tag === 'INPUT' || tag === 'TEXTAREA' || (target && (target as any).isContentEditable)
   if (e.key === 'Escape') {
     if (bindOpen.value) bindOpen.value = false
-    else if (showSettings.value) showSettings.value = false
     else if (full.value) full.value = false
     return
   }
@@ -229,8 +170,6 @@ watch(
 )
 
 onMounted(() => {
-  focusDraft.value = pomo.focusMin
-  breakDraft.value = pomo.breakMin
   if (!pomo.statsLoaded) pomo.loadStats().catch(() => {})
   window.addEventListener('keydown', onKeydown)
 })
@@ -245,105 +184,7 @@ onBeforeUnmount(() => {
     <FocusOverview compact />
     <div class="focus-layout">
       <div class="panel ft">
-        <div class="fh">
-          <div class="fh-left">
-            <FocusTargets />
-          </div>
-          <div class="fh-right">
-            <div class="fh-modes" data-focus-modes>
-              <button
-                class="btn sm"
-                :class="['fh-mode-btn', pomo.clockMode === 'pomodoro' ? 'primary' : 'ghost']"
-                :disabled="pomo.running"
-                data-focus-mode="pomodoro"
-                title="倒计时番茄钟：专注 + 休息"
-                @click="pomo.setTimer('pomodoro')"
-              >
-                番茄钟
-              </button>
-              <button
-                class="btn sm"
-                :class="['fh-mode-btn', pomo.clockMode === 'countup' ? 'primary' : 'ghost']"
-                :disabled="pomo.running"
-                data-focus-mode="countup"
-                title="正计时：从 0 往上走，手动结束才停"
-                @click="pomo.setTimer('countup')"
-              >
-                正计时
-              </button>
-            </div>
-            <div
-              class="fh-ring"
-              :class="{ rest: pomo.mode === 'break' && pomo.clockMode !== 'countup', stopwatch: pomo.clockMode === 'countup' }"
-              :style="{ '--p': percent }"
-            >
-              <div class="fh-in">
-                <div class="fh-clock focus-clock mono" data-focus-clock>{{ clockText }}</div>
-                <div v-if="pomo.clockMode === 'countup'" class="fh-sub">
-                  {{ pomo.running ? '正计时中' : '正计时' }}
-                </div>
-                <div v-else class="fh-sub">{{ pomo.running ? '进行中' : '待开始' }} · 已过 {{ percent }}%</div>
-              </div>
-            </div>
-            <div class="fh-status">{{ statusText }}</div>
-            <div class="fh-actions">
-              <button class="btn primary" @click="pomo.primaryAction()">{{ pomo.primaryLabel }}</button>
-              <button class="btn ghost" :disabled="pomo.running" @click="pomo.reset()">重置</button>
-              <button
-                class="btn sm ghost"
-                :title="showSettings ? '收起时长设置' : '设置时长'"
-                aria-label="时长设置"
-                @click="toggleSettings"
-              >
-                <Icon name="settings" :size="14" />
-              </button>
-              <button
-                class="btn sm ghost"
-                title="全屏专注（大圆环）"
-                aria-label="全屏专注"
-                @click="toggleFull"
-              >
-                <Icon name="expand" :size="14" />
-              </button>
-            </div>
-            <div v-if="showSettings" class="focus-settings">
-              <div class="row" style="gap: 8px">
-                <label class="fs-lab">专注时长</label>
-                <input
-                  :value="focusDraft"
-                  class="input mono"
-                  type="number"
-                  :min="MIN_MINUTES"
-                  :max="MAX_MINUTES"
-                  style="width: 76px"
-                  @input="onDurationInput('focus', $event)"
-                  @change="onDurationInput('focus', $event)"
-                />
-                <span class="muted" style="font-size: 12px">分钟</span>
-              </div>
-              <div class="row" style="gap: 8px">
-                <label class="fs-lab">休息时长</label>
-                <input
-                  :value="breakDraft"
-                  class="input mono"
-                  type="number"
-                  :min="MIN_MINUTES"
-                  :max="MAX_MINUTES"
-                  style="width: 76px"
-                  @input="onDurationInput('break', $event)"
-                  @change="onDurationInput('break', $event)"
-                />
-                <span class="muted" style="font-size: 12px">分钟</span>
-                <button class="btn sm ghost" style="margin-left: auto" @click="reset4520">
-                  恢复 45 / 20
-                </button>
-              </div>
-              <p class="muted" style="font-size: 11.5px; margin: 0">
-                范围 {{ MIN_MINUTES }} ~ {{ MAX_MINUTES }} 分钟。计时进行中不能改，先结束或重置。
-              </p>
-            </div>
-          </div>
-        </div>
+        <FocusTargets />
       </div>
     </div>
 
@@ -465,32 +306,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* 来源: LearnView-DSahkCnj.css  scope: data-v-8e66c095 */
-.fh {
-  display: grid;
-  grid-template-columns: minmax(280px, 1fr) minmax(300px, 0.92fr);
-  gap: 24px;
-  align-items: center;
-}
-.fh-left { min-width: 0; }
-.fh-right {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-.fh-ring {
-  --p: 0;
-  width: 152px;
-  height: 152px;
-  border-radius: 50%;
-  padding: 9px;
-  background: conic-gradient(var(--brand) calc(var(--p) * 1%), var(--line-strong) 0);
-  transition: background 0.3s linear;
-}
-.fh-ring.rest { background: conic-gradient(var(--ok) calc(var(--p) * 1%), var(--line-strong) 0); }
-/* 正计时：不画进度环，只留一圈静态边 + 中间秒表 */
-.fh-ring.stopwatch { background: var(--line-strong); }
+/* 本机 0.4.108：学习页计时钟区已删（番茄钟统一走左侧栏 / 全屏圆环）；只保留全屏圆环用的模式按钮样式 */
 .ring.stopwatch { background: var(--line); }
 .fh-modes {
   display: flex;
@@ -502,22 +318,6 @@ onBeforeUnmount(() => {
   padding: 0 10px;
   font-size: 12px;
 }
-.fh-in {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background: var(--bg-elev);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  text-align: center;
-}
-.fh-clock { font-size: 26px; font-weight: 700; }
-.fh-sub { font-size: 11px; color: var(--t3); }
-.fh-status { font-size: 13px; color: var(--t2); }
-.fh-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .focus-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -643,22 +443,6 @@ onBeforeUnmount(() => {
 .focus-bar.rest .fb-track i {
   background: var(--ok);
 }
-.focus-settings {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--soft);
-}
-.fs-lab {
-  width: 60px;
-  flex: none;
-  font-size: 12.5px;
-  color: var(--t2);
-}
 .focus-full {
   position: fixed;
   inset: 0;
@@ -742,11 +526,5 @@ onBeforeUnmount(() => {
   .focus-layout {
     grid-template-columns: minmax(0, 1fr);
   }
-  .fh {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .fh-ring {
-    width: 132px;
-    height: 132px;
-  }}
+}
 </style>

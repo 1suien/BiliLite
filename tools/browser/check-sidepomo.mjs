@@ -85,14 +85,8 @@ async function skipSplash(page) {
 async function sideClock(page) {
   return (await page.evaluate(() => document.querySelector('[data-side-pomo-clock]')?.textContent || '')).trim()
 }
-async function learnClock(page) {
-  return (await page.evaluate(() => document.querySelector('.fh-clock')?.textContent || '')).trim()
-}
 async function toggleText(page) {
   return (await page.evaluate(() => document.querySelector('[data-side-pomo-toggle]')?.textContent || '')).replace(/\s+/g, '')
-}
-async function primaryLabel(page) {
-  return (await page.evaluate(() => document.querySelector('.fh-actions button.btn.primary')?.textContent || '')).trim()
 }
 
 const browser = await chromium.launch({ headless: !HEADED, env: browserEnv() })
@@ -124,19 +118,15 @@ try {
   check('卡片在左侧栏内', !!box && box.x >= 0 && box.x + box.w <= (box.sideW || 0) + 1, `x=${box?.x} w=${box?.w} side=${box?.sideW}`)
 
   const t0 = await sideClock(page)
-  const l0 = await learnClock(page)
   check('侧栏时钟是 mm:ss', /^\d{2}:\d{2}$/.test(t0), t0)
-  check('侧栏与学习页初始时长一致', t0 === l0, `${t0} vs ${l0}`)
+  check('初始时长 25:00（与默认专注时长一致）', t0 === '25:00', t0)
   check('初始按钮是「开始」', (await toggleText(page)).includes('开始'), await toggleText(page))
 
   // 1) 侧栏点开始 → 走秒
   await page.click('[data-side-pomo-toggle]')
   await wait(2300)
   const t1 = await sideClock(page)
-  const l1 = await learnClock(page)
   check('侧栏点开始后时钟在走', secs(t1) < secs(t0) && secs(t0) - secs(t1) >= 2, `${t0} -> ${t1}`)
-  check('学习页圆环时钟与侧栏同步', Math.abs(secs(l1) - secs(t1)) <= 1, `${t1} vs ${l1}`)
-  check('学习页状态变「进行中」', (await page.evaluate(() => document.body.innerText)).includes('进行中'))
   check('按钮变「暂停」', (await toggleText(page)).includes('暂停'), await toggleText(page))
   const modeText = await page.evaluate(() => document.querySelector('.sp-mode')?.textContent || '')
   check('模式标签显示专注中', modeText.includes('专注'), modeText)
@@ -174,25 +164,21 @@ try {
   await skipSplash(page)
   await wait(500)
 
-  // 4) 学习页点「开始专注」→ 侧栏同步在走
+  // 4) 学习页已无计时区（0.4.108 删除），计时统一从侧栏走：再点开始
   const beforeStart = await sideClock(page)
-  await page.click('.fh-actions button.btn.primary')
+  await page.click('[data-side-pomo-toggle]')
   await wait(2200)
   const afterStart = await sideClock(page)
-  check('学习页点开始后侧栏在走', secs(afterStart) < secs(beforeStart), `${beforeStart} -> ${afterStart}`)
-  check('学习页点开始后侧栏按钮变暂停', (await toggleText(page)).includes('暂停'), await toggleText(page))
-  const learnStatus = await page.evaluate(() => document.body.innerText)
-  check('学习页状态「进行中」', learnStatus.includes('进行中'))
-  const lNow = await learnClock(page)
-  const sNow = await sideClock(page)
-  check('两侧时钟一致', Math.abs(secs(lNow) - secs(sNow)) <= 1, `${lNow} vs ${sNow}`)
+  check('从学习页点侧栏开始后时钟在走', secs(afterStart) < secs(beforeStart), `${beforeStart} -> ${afterStart}`)
+  check('点开始后侧栏按钮变「暂停」', (await toggleText(page)).includes('暂停'), await toggleText(page))
+  const learnHasTimer = await page.evaluate(() => !!document.querySelector('.fh-actions') || !!document.querySelector('.fh-clock'))
+  check('学习页计时区已删（无 .fh-clock/.fh-actions）', !learnHasTimer)
 
-  // 5) 侧栏「重置」→ 回初始时长、学习页变回待开始
+  // 5) 侧栏「重置」→ 回初始时长
   await page.click('[data-side-pomo-reset]')
   await wait(500)
   const tReset = await sideClock(page)
   check('重置后回到初始时长', tReset === t0, `${tReset} vs ${t0}`)
-  check('重置后学习页按钮变回「开始」', (await primaryLabel(page)).includes('开始'), await primaryLabel(page))
   check('重置后侧栏按钮变「开始」', (await toggleText(page)).includes('开始'), await toggleText(page))
   await page.screenshot({ path: `${OUT}/3-after-reset.png` })
 
