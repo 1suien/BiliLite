@@ -578,3 +578,13 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - 修复：`app/src/player/buffered.ts` 新增 `clampSeekToBuffered`（续播点夹进实际缓冲区间）；`dash.ts` 的 `normTrack` 保留 `segmentBase`、`openDash` 先等 `<video>.buffered` 再跳并加 `resumeWatch` 看门狗（连夹 4 次仍卡 → `switchToDirect` 直链兜底）、`jumpWhenBuffered` 同样夹区间。
 - 验证：单测 `test-buffered.mjs` 17/17；真实 DASH `t=100`（100→126.8、readyState=4、`segment_base seek` 快路径）、`t=150`（150→176.8）、`t=0` 正常；回归 check-play99 8/8、check-resume107 17/17、check-learn108 23/23、check-learn109 21/21、check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-countup 35/35、check-sidepomo 19/19、check-update 17/17、check-login98 15/15、check-noach 13/13、check-backup 55/55。
 - APK：`BiliLite-0.4.110-debug.apk`，7,641,042 B，sha256 `95f4455ff6a44321fe5f59c34e04a714b9dfd98b5cd0dc86c64056cdecb2619a`，versionCode 114 / 0.4.110。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.110-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.110-restore)。详见 [docs/140-修复续播一直加载.md](docs/140-修复续播一直加载.md)。
+
+## 原生 ExoPlayer 作为默认播放内核（0.4.111）
+
+- 安卓端进播放页拿到播放地址后，**自动弹出原生全屏 ExoPlayer 页**（0.4.72 就有的 `PlayerActivity`，自绘返回/标题/进度条/倍速）——起播快、拖动准、不经过网页 MSE 探针；从上次位置续播。
+- 退出原生页回到网页播放页：停在返回位置（进度已落库），**点 ▶ 才装载网页播放器**接着看；笔记本 / 分P / 简介 / 相关推荐 / 字幕都在网页里。
+- 原生页带**线路列表**（主线路 + 备份）：出错自动换下一条视频线路→音频线路，全失败把错误回传网页，网页播放器接手并提示「原生播放失败，改用网页播放：…」。
+- 操作行「原生播放」按钮保留（手动再开原生页）；设置 → 播放 → **播放内核**：`自动（原生优先）`（默认）/ `仅网页播放器`（不自动弹原生，保留小窗/字幕/页面内切清晰度）。
+- 限制：原生页只有 返回/播放暂停/拖动/倍速；清晰度、分P、字幕、小窗、笔记都在网页播放器里；原生侧无真机自动化测试，需真机确认自动弹页与返回位置。
+
+- APK：`BiliLite-0.4.111-debug.apk`，7,643,686 B，sha256 `ad49a4dc2b9f64e7ac16e16190cc122049de356f7b0177cc07eee9db735a7077`，versionCode 115 / 0.4.111。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.111-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.111-restore)。详见 [docs/141-原生ExoPlayer默认播放内核.md](docs/141-原生ExoPlayer默认播放内核.md)。

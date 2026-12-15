@@ -1223,6 +1223,11 @@ html[data-theme="light"] .player-stage .progress .track i {
   padding: 20px;
   z-index: 4;
 }
+/* 0.4.111：原生播放返回后的提示不挡控制条（不显示转圈、点击可穿透到画面/按钮） */
+.player-msg-soft {
+  background: transparent;
+  pointer-events: none;
+}
 .player-msg-col {
   display: flex;
   flex-direction: column;

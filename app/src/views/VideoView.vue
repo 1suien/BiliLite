@@ -413,15 +413,36 @@ const collectOpen = ref(false)
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2]
 /** 当前倍速 */
 const rate = ref(1)
-/** 原生播放器可用（安卓 APK 里为 true；浏览器预览为 false） */
+/** 原生播放器可用（安卓 APK 里为 true；浏览器预览为 false；测试可注入 __mockNativePlayer） */
 const nativeAvailable = !!nativePlayer()
 
-/** 从当前 playurl 里挑一对能交给 ExoPlayer 的视频/音频地址（AVC 优先，其次 HEVC/AV1） */
-function nativeSource(): { videoUrl: string; audioUrl: string } | null {
+/** 0.4.111：本页是否已经自动走过一次原生播放器（返回后网页等用户点 ▶ 再装载，避免反复弹原生页） */
+let nativeAutoDone = false
+
+/** 当前播放位置：网页在播时读 <video>，原生播放返回后读 current（网页播放器还没装载） */
+function playAt(): number {
+  const el = videoEl.value
+  const at = el && Number.isFinite(el.currentTime) && el.currentTime > 0 ? el.currentTime : 0
+  return at || current.value || 0
+}
+
+/** 0.4.111：视频/音频线路列表（主线路 + 备份），交给原生 ExoPlayer，主线路出错会自动换下一条 */
+function nativeSourceAll(): { videoUrls: string[]; audioUrls: string[] } | null {
   const p = playurl.value
   if (!p) return null
+  const urlsOf = (track: any): string[] => {
+    if (!track) return []
+    const list: string[] = []
+    const main = track.baseUrl || track.url || ''
+    if (main) list.push(String(main))
+    const backups = Array.isArray(track.backup) ? track.backup : Array.isArray(track.backupUrl) ? track.backupUrl : []
+    for (const b of backups) {
+      if (b && !list.includes(String(b))) list.push(String(b))
+    }
+    return list
+  }
   if (!p.videos || !p.videos.length) {
-    return p.url ? { videoUrl: p.url, audioUrl: '' } : null
+    return p.url ? { videoUrls: [String(p.url)], audioUrls: [] } : null
   }
   const all = p.videos.slice().sort((a, b) => b.id - a.id)
   const avc = all.filter((t) => /^avc1/i.test(String(t.codecs || '')))
@@ -429,35 +450,108 @@ function nativeSource(): { videoUrl: string; audioUrl: string } | null {
   const pool = avc.length ? avc : all
   const v = pool.find((t) => t.id === want) || pool[0] || all[0]
   const a = (p.audios || []).slice().sort((x, y) => Number(y.bandwidth || 0) - Number(x.bandwidth || 0))[0]
-  return { videoUrl: v.baseUrl, audioUrl: a ? a.baseUrl : '' }
+  const videoUrls = urlsOf(v)
+  if (!videoUrls.length) return null
+  return { videoUrls, audioUrls: urlsOf(a) }
 }
 
-/** 用原生 ExoPlayer 全屏播放（本机 0.4.72）；退出后把网页进度挪回原位 */
-/** 用原生 ExoPlayer 全屏播放（本机 0.4.72） */
+/** 从当前 playurl 里挑一对能交给 ExoPlayer 的视频/音频地址（AVC 优先，其次 HEVC/AV1） */
+function nativeSource(): { videoUrl: string; audioUrl: string } | null {
+  const s = nativeSourceAll()
+  return s ? { videoUrl: s.videoUrls[0], audioUrl: s.audioUrls[0] || '' } : null
+}
+
+/** 0.4.111：把原生播放器的返回结果记进网页状态——返回位置落库 + current 定位（下次点 ▶ 从这里继续） */
+function applyNativeReturn(pos: number, error: string, wasPlaying: boolean): boolean {
+  if (error) {
+    status.value = ''
+    ui.err('原生播放失败，改用网页播放：' + error)
+    return false
+  }
+  const total = duration.value || 0
+  if (pos > 0.5) {
+    resumeOverride = pos
+    current.value = pos
+    lastSavedAt = pos
+    learn
+      .save({
+        ...(progressData() as any),
+        seconds: pos,
+        duration: total,
+        completed: total > 0 && pos / total > 0.95,
+      })
+      .catch(() => {})
+    if (!player) status.value = `已从原生播放返回（${formatClock(pos)}），点 ▶ 继续播放`
+    if (wasPlaying) ui.ok('已回到播放页，进度 ' + formatClock(pos))
+  } else if (!player) {
+    status.value = '已从原生播放返回，点 ▶ 开始播放'
+  }
+  return true
+}
+
+/** 0.4.111：进播放页自动打开原生 ExoPlayer（默认播放内核）；返回 true 表示原生已接管，网页先不装载播放器 */
+async function openNativeAuto(start: number): Promise<boolean> {
+  const nat = nativePlayer()
+  const src = nativeSourceAll()
+  if (!nat || !src) return false
+  if (typeof document !== 'undefined' && document.hidden) return false
+  nativeAutoDone = true
+  playing.value = false
+  clearStartupWatchdog()
+  status.value = '正在用原生播放器起播…'
+  try {
+    const res = await nat.open({
+      videoUrl: src.videoUrls[0],
+      videoUrls: src.videoUrls,
+      audioUrl: src.audioUrls[0] || '',
+      audioUrls: src.audioUrls,
+      title: video.value.title || '',
+      at: Math.max(0, start || 0),
+      rate: rate.value || 1,
+    })
+    const pos = Number(res && res.position) || 0
+    const err = String((res && res.error) || '')
+    return applyNativeReturn(pos, err, true)
+  } catch (e: any) {
+    status.value = ''
+    ui.err('原生播放打不开，改用网页播放：' + String((e && e.message) || e))
+    return false
+  }
+}
+
+/** 用原生 ExoPlayer 全屏播放（本机 0.4.72；0.4.111 传线路列表 + 错误回传 + 返回位置同步） */
 async function openNativePlayer() {
   const nat = nativePlayer()
   if (!nat) return
-  const src = nativeSource()
+  const src = nativeSourceAll()
   if (!src) {
     ui.err('还拿不到播放地址，稍等一下再试')
     return
   }
   const el = videoEl.value
-  const at = Math.max(0, (el && Number.isFinite(el.currentTime) && el.currentTime) || current.value || 0)
-  const wasPlaying = !!el && !el.paused
+  const at = Math.max(0, playAt())
+  const wasPlaying = !!player && !!el && !el.paused
   try {
     player?.pause()
   } catch {}
   try {
     const res = await nat.open({
-      videoUrl: src.videoUrl,
-      audioUrl: src.audioUrl,
+      videoUrl: src.videoUrls[0],
+      videoUrls: src.videoUrls,
+      audioUrl: src.audioUrls[0] || '',
+      audioUrls: src.audioUrls,
       title: video.value.title || '',
       at,
       rate: rate.value || 1,
     })
     const pos = Number(res && res.position) || 0
-    if (pos > 3 && Math.abs(pos - at) > 2) requestSeekTo(pos)
+    const err = String((res && res.error) || '')
+    if (err) {
+      ui.err('原生播放失败：' + err)
+      return
+    }
+    applyNativeReturn(pos, '', false)
+    if (player) requestSeekTo(pos)
     if (wasPlaying) ui.ok('已回到网页播放，点 ▶ 继续')
   } catch (e: any) {
     ui.err('原生播放失败：' + String((e && e.message) || e))
@@ -1270,6 +1364,13 @@ async function loadPlayurl(manual?: any) {
 
   await nextTick()
   if (!videoEl.value) return
+  const start = startTime()
+  // 0.4.111：安卓上默认用原生 ExoPlayer 起播（设置 → 播放 → 播放内核可切回「仅网页播放器」）；
+  // 原生页返回后网页停在返回位置，「点 ▶ 继续播放」才装载网页播放器。
+  if (!manual && nativeAvailable && (settings.settings.playerEngine || 'auto') !== 'web' && !nativeAutoDone) {
+    const taken = await openNativeAuto(start)
+    if (taken) return
+  }
 
   if (!player) {
     player = createDashPlayer(videoEl.value, {
@@ -1318,7 +1419,6 @@ async function loadPlayurl(manual?: any) {
     player.setDurationHint?.(duration.value)
   }
 
-  const start = startTime()
   if (start > 0) status.value = `从 ${formatClock(start)} 继续播放`
   // 0.4.107：首次打开且从上次位置续播 → 给提示 + 「从头播放」（切清晰度/重试/换 P 不再提示）
   if (!manual && !resumeTipShown && start > 1.5) {
@@ -1591,6 +1691,7 @@ function showResumeTip(at: number) {
 function restartFromTop() {
   dismissResumeTip()
   lastSavedAt = -1
+  resumeOverride = 0
   try {
     player && player.seek(0)
   } catch {}
@@ -1655,7 +1756,12 @@ function togglePlay() {
     else el.pause()
     return
   }
-  if (!player) return
+  if (!player) {
+    // 0.4.111：原生播放返回后网页播放器还没装载，点 ▶ 才现在装载（从返回位置继续，不再自动弹原生）
+    if (!nativeAutoDone) return
+    if (!errorText.value) void loadPlayurl(true)
+    return
+  }
   if (el?.paused) player.play()
   else player.pause()
 }
@@ -1670,6 +1776,15 @@ function requestSeekTo(sec: number) {
       el.currentTime = at
     } catch {}
     current.value = at
+    return
+  }
+  if (!player) {
+    // 0.4.111：原生播放返回后网页播放器还没装载，拖进度条只先记位置，点 ▶ 时从这里开始
+    if (nativeAutoDone) {
+      resumeOverride = at
+      current.value = at
+      status.value = `已定位到 ${formatClock(at)}，点 ▶ 播放`
+    }
     return
   }
   player?.requestSeek(at)
@@ -1793,7 +1908,7 @@ function onStagePointerDown(e: PointerEvent) {
     id: e.pointerId,
     x: e.clientX,
     y: e.clientY,
-    startT: videoEl.value?.currentTime || 0,
+    startT: playAt(),
     mode: 'pending',
   }
   try {
@@ -1851,7 +1966,7 @@ function onStagePointerUp(e: PointerEvent) {
     }
     const step = Number(settings.settings.seekStep) || 10
     const leftHalf = e.clientX < rect.left + rect.width / 2
-    const at = Math.max(0, (videoEl.value?.currentTime || 0) + (leftHalf ? -step : step))
+    const at = Math.max(0, playAt() + (leftHalf ? -step : step))
     requestSeekTo(at)
     const total = duration.value || at
     seekHint.value = { delta: leftHalf ? -step : step, target: Math.min(at, Math.max(0, total - 0.4)) }
@@ -1881,8 +1996,8 @@ function onVideoClick() {
 
 /** 前进/后退 n 秒（键盘 ←/→） */
 function seekBy(n: number) {
-  if (!player && !directMode.value) return
-  requestSeekTo((videoEl.value?.currentTime || 0) + n)
+  if (!player && !directMode.value && !nativeAutoDone) return
+  requestSeekTo(playAt() + n)
 }
 
 /** 进度条按下：拖动预览 + 松手 seek */
@@ -1932,7 +2047,11 @@ async function selectQuality(qn: number) {
     ui.askLogin()
     return
   }
-  if (qn === playurlQuality.value || !player) return
+  if (!player) {
+    if (nativeAutoDone) ui.toast('原生播放器用默认清晰度（设置 → 播放里改），点 ▶ 用网页播放器后可在这里切')
+    return
+  }
+  if (qn === playurlQuality.value) return
   stallTimes = []
   autoDowngrades = 0
   clearWaitTimer()
@@ -1998,7 +2117,7 @@ async function toggleShelf() {
 async function saveNote() {
   const text = noteText.value.trim()
   if (!text) return
-  const sec = videoEl.value ? Math.floor(videoEl.value.currentTime || 0) : 0
+  const sec = Math.floor(playAt())
   const noteId = await db.notes.add({
     bvid: bvid.value,
     cid: cid.value as any,
@@ -2172,8 +2291,8 @@ onBeforeUnmount(() => {
           </div>
 
           <!-- 状态遮罩（缓冲/获取地址时） -->
-          <div v-if="status && !playing" class="player-msg">
-            <span class="spinner" style="margin: 0 auto" />
+          <div v-if="status && !playing" :class="['player-msg', { 'player-msg-soft': nativeAutoDone && !player }]">
+            <span v-if="!(nativeAutoDone && !player)" class="spinner" style="margin: 0 auto" />
             <div>{{ status }}</div>
             <div v-if="perfText" class="perf-line">{{ perfText }}</div>
           </div>

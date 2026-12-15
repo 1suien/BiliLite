@@ -1,12 +1,12 @@
 {
-  "versionCode": 114,
-  "versionName": "0.4.110",
-  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.110-restore/BiliLite-0.4.110-debug.apk",
-  "sha256": "95f4455ff6a44321fe5f59c34e04a714b9dfd98b5cd0dc86c64056cdecb2619a",
-  "size": 7641042,
-  "publishedAt": "2026-12-15T09:07:09+08:00",
+  "versionCode": 115,
+  "versionName": "0.4.111",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.111-restore/BiliLite-0.4.111-debug.apk",
+  "sha256": "ad49a4dc2b9f64e7ac16e16190cc122049de356f7b0177cc07eee9db735a7077",
+  "size": 7643686,
+  "publishedAt": "2026-12-15T10:25:58+08:00",
   "notes": [
-    "修复点继续播放时一直加载：续播点夹进实际缓冲区间 + 恢复 segment_base 快路径 + 卡住自动兜底",
-    "继续根据真实 B 站 DASH 验证（100s/150s 续播可正常播放）"
+    "换原生 ExoPlayer 播放内核：进播放页自动全屏原生起播，起播快、拖动准、续播同一条进度",
+    "设置 → 播放 → 播放内核：可切回仅网页播放器（小窗/字幕/页面内切清晰度）"
   ]
 }

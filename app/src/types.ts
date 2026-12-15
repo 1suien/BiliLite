@@ -311,6 +311,8 @@ export interface Settings {
   autoCheckin: boolean
   /** 退出播放页时缩成右下角小圆并暂停（本机 0.4.107，默认开启；关闭则直接退出） */
   exitMini?: boolean
+  /** 播放内核（本机 0.4.111）：auto=安卓原生 ExoPlayer 优先（默认），web=仅网页播放器 */
+  playerEngine?: 'auto' | 'web'
   playbackRate: number
   danmakuOn: boolean
   danmakuOpacity: number

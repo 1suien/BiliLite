@@ -101,6 +101,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoMark: true,
   autoCheckin: true,
   exitMini: true,
+  playerEngine: 'auto',
   playbackRate: 1,
   danmakuOn: true,
   danmakuOpacity: 0.9,

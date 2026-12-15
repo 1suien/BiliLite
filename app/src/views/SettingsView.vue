@@ -65,7 +65,7 @@ const conf = computed(() => settings.settings)
 const busy = ref(false)
 
 /** 本机构建版本兜底（真实版本号以桥上报为准，见 dataVersion） */
-const DATA_VERSION = '0.4.110'
+const DATA_VERSION = '0.4.111'
 
 /** 数据概览：各表条数与总条数（进页面时刷新） */
 const overview = ref<{ rows: { label: string; count: number }[]; total: number } | null>(null)
@@ -551,6 +551,7 @@ function resetSettings() {
       autoMark: true,
       autoCheckin: true,
       exitMini: true,
+      playerEngine: 'auto',
     })
     ui.ok('已恢复默认设置')
   })
@@ -698,6 +699,30 @@ onUnmounted(() => {
         </button>
         <p class="hint">
           开启：离开播放页时视频缩成右下角小圆并暂停，点小圆回来继续看；关闭：直接退出播放页（进度照常保存，下次打开从上次位置续播）。
+        </p>
+      </div>
+      <div class="field">
+        <label>播放内核</label>
+        <div class="row" style="gap: 8px; flex-wrap: wrap" data-player-engine>
+          <button
+            class="chip"
+            data-player-engine-opt="auto"
+            :class="{ on: (conf.playerEngine || 'auto') !== 'web' }"
+            @click="settings.patch({ playerEngine: 'auto' })"
+          >
+            自动（原生优先）
+          </button>
+          <button
+            class="chip"
+            data-player-engine-opt="web"
+            :class="{ on: conf.playerEngine === 'web' }"
+            @click="settings.patch({ playerEngine: 'web' })"
+          >
+            仅网页播放器
+          </button>
+        </div>
+        <p class="hint">
+          自动（默认）：安卓上打开视频会自动弹出原生 ExoPlayer 全屏播放（起播快、拖动准、自带进度/倍速），返回后点 ▶ 用网页播放器继续，笔记本 / 分P / 简介 / 字幕都在网页里；选「仅网页播放器」就不自动弹原生页，保留小窗、字幕、页面内切清晰度等全部网页功能。
         </p>
       </div>
       <div class="field">
