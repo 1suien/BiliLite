@@ -1,12 +1,12 @@
 {
-  "versionCode": 105,
-  "versionName": "0.4.101",
-  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.101-restore/BiliLite-0.4.101-debug.apk",
-  "sha256": "5ee0533590dc5defd498309aaa7bf7d7c4247055a673fa1d5e1b53bb2c490300",
-  "size": 7627013,
-  "publishedAt": "2026-12-15T01:58:04+08:00",
+  "versionCode": 106,
+  "versionName": "0.4.102",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.102-restore/BiliLite-0.4.102-debug.apk",
+  "sha256": "0b1c23ba52402a3168798714b12de22954d3f25fcc97d603b61a4665a714d90a",
+  "size": 7628462,
+  "publishedAt": "2026-12-15T02:22:31+08:00",
   "notes": [
-    "视频笔记按分P折叠：默认全部收起，只显示 P 号 + 分P名 + 条数",
-    "分P全称从视频分P列表读取（P36 · L010 单词），支持全部展开/收起，折叠状态会记住"
+    "侧栏新增简易番茄钟（与学习页专注共用计时）",
+    "点卡片回学习页；无网络也能用"
   ]
 }

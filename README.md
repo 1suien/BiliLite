@@ -509,3 +509,10 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - 视频笔记现在**按分P折叠**：每个分P一行「`P36 · L010 单词` + `N 条`」，默认**全部收起**；点分P标题展开/收起，顶部有「全部展开 / 全部收起」；展开状态记在本机（下次打开保持）。
 - 分P全称来自播放页的分P列表（`bili.video.pages(bvid)`，按视频缓存），旧笔记没有记分P名的也能补全；播放页新记的笔记会顺带存分P名。
 - APK：`BiliLite-0.4.101-debug.apk`，7,627,013 B，sha256 `5ee0533590dc5defd498309aaa7bf7d7c4247055a673fa1d5e1b53bb2c490300`，versionCode 105 / 0.4.101。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.101-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.101-restore)。详见 [docs/131-视频笔记按分P折叠.md](docs/131-视频笔记按分P折叠.md)。
+
+## 侧栏简易番茄钟（0.4.102）
+
+- 左侧栏底部（笔记上方）新增「番茄钟」小卡片：进度圆环 + 倒计时 + 当前目标 + 「开始/暂停」+「重置」。
+- 与学习页「专注目标 / 开始专注」**共用同一个计时**：侧栏开始，学习页圆环同步走（反之亦然）；切页面计时不停，到点照常发通知/提示音并自动进休息。点卡片空白处跳学习页。
+- 验收：`tools/browser/check-sidepomo.mjs` 23/23；回归 check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-update 17/17、check-play99 8/8。
+- APK：`BiliLite-0.4.102-debug.apk`，7,628,462 B，sha256 `0b1c23ba52402a3168798714b12de22954d3f25fcc97d603b61a4665a714d90a`（完整值见 docs/132），versionCode 106 / 0.4.102。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.102-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.102-restore)。详见 [docs/132-侧栏简易番茄钟.md](docs/132-侧栏简易番茄钟.md)。

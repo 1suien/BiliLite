@@ -14,6 +14,7 @@ import BiliImage from '@/components/BiliImage.vue'
 import PageFloat from '@/components/PageFloat.vue'
 import ReminderCards from '@/components/ReminderCards.vue'
 import MiniPlayer from '@/components/MiniPlayer.vue'
+import SidePomodoro from '@/components/SidePomodoro.vue'
 import Toasts from '@/components/Toasts.vue'
 import LoginModal from '@/components/LoginModal.vue'
 import ConfirmModal from '@/components/ConfirmModal.vue'
@@ -25,8 +26,9 @@ import { useSettingsStore } from '@/stores/settings'
 import { useLearnStore } from '@/stores/learn'
 import { useHabitsStore } from '@/stores/habits'
 import { useRemindStore } from '@/stores/remind'
-import { useSlotsStore } from '@/stores/slots'
 import { Capacitor } from '@capacitor/core'
+import { App as CapApp } from '@capacitor/app'
+import { hideBootSplash, isBootSplashVisible, showBootSplash } from '@/utils/bootSplash'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { useUpsStore } from '@/stores/ups'
 import { bili } from '@/bridge'
@@ -46,7 +48,6 @@ const settings = useSettingsStore()
 const learn = useLearnStore()
 const habits = useHabitsStore()
 const remind = useRemindStore()
-const slots = useSlotsStore()
 const ups = useUpsStore()
 const ui = useUiStore()
 
@@ -76,14 +77,14 @@ watch(
 /** 归到「更多」区域的三个入口（原实现 b 数组） */
 const MORE_PATHS = ['/fav', '/ups', '/settings']
 /** 0.4.41：这些入口从侧栏隐藏（功能保留，统一走头像快捷菜单） */
-const SIDEBAR_HIDDEN = ['/local', '/ups', '/fav', '/settings']
+const SIDEBAR_HIDDEN = ['/local', '/ups', '/fav', '/settings', '/search']
 
 const NAV_ITEMS: NavItem[] = [
+  { to: '/search', icon: 'search', label: '搜索' },
   { to: '/ups', icon: 'users', label: 'UP 管理' },
   { to: '/fav', icon: 'star', label: '收藏' },
   { to: '/learn', icon: 'book', label: '学习' },
   { to: '/habit', icon: 'check', label: '习惯' },
-  { to: '/schedule', icon: 'grid', label: '课表' },
   { to: '/local', icon: 'film', label: '本地' },
   { to: '/settings', icon: 'settings', label: '设置' },
 ]
@@ -97,7 +98,7 @@ const orderedNav = computed<NavItem[]>(() => {
   return [...custom, ...rest]
 })
 
-/** 主区域导航：0.4.41 起只留「学习/习惯/课表」，本地/UP/收藏/设置在头像菜单里 */
+/** 主区域导航：0.4.41 起只留「学习/习惯」，本地/UP/收藏/设置在头像菜单里 */
 const mainNav = computed(() =>
   orderedNav.value.filter((n) => !SIDEBAR_HIDDEN.includes(n.to)),
 )
@@ -167,6 +168,7 @@ function logout() {
 }
 
 /* ---------- 0.4.40 头像快捷菜单 ---------- */
+const USER_MENU_SEARCH: NavItem = { to: '/search', icon: 'search', label: '搜索' }
 const USER_MENU_PATHS = ['/local', '/ups', '/fav', '/settings']
 const userMenuOpen = ref(false)
 const userMenuPos = ref({ left: 0, bottom: 0 })
@@ -232,6 +234,13 @@ function onKeydown(e: KeyboardEvent) {
   const el = document.activeElement as HTMLElement | null
   // 正在输入框/可编辑区域里打字时不抢快捷键
   const editing = !!el && (/^(INPUT|TEXTAREA)$/.test(el.tagName) || el.isContentEditable)
+  // 0.4.67：Ctrl/⌘+K 随时打开搜索页（输入框里也生效）
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) {
+    e.preventDefault()
+    closeUserMenu()
+    void router.push('/search')
+    return
+  }
   if (editing || e.ctrlKey || e.metaKey || e.altKey) return
   if (e.key === 'f' || e.key === 'F') {
     e.preventDefault()
@@ -304,20 +313,14 @@ onMounted(async () => {
   } catch (e: any) {
     console.warn('[habit] 习惯数据初始化失败：', e && e.message)
   }
-  // 本机构建 0.4.12：专注目标 / 课表的到点提醒（习惯提醒走 habits.startReminders）
+  // 本机构建 0.4.12：专注目标的到点提醒（习惯提醒走 habits.startReminders）
   try {
     remind.start()
   } catch (e: any) {
     console.warn('[remind] 提醒中心启动失败：', e && e.message)
   }
-  // 本机构建 0.4.13：提醒同时交给系统通知（应用在后台/切走也能看到，带提示音）
-  try {
-    await slots.init()
-  } catch (e: any) {
-    console.warn('[slots] 课表初始化失败：', e && e.message)
-  }
   watch(
-    () => [settings.settings.focusTargets, habits.habits, slots.list],
+    () => [settings.settings.focusTargets, habits.habits],
     () => {
       if (nativeSyncTimer) clearTimeout(nativeSyncTimer)
       nativeSyncTimer = setTimeout(() => {
@@ -326,6 +329,26 @@ onMounted(async () => {
     },
     { deep: true },
   )
+  // 本机 0.4.69：从后台回到前台时重放开屏 2 秒（离开 ≥ 60 秒才放，避免切通知/全屏也闪）
+  if (Capacitor.isNativePlatform()) {
+    try {
+      let bgAt = 0
+      CapApp.addListener('appStateChange', ({ isActive }: { isActive: boolean }) => {
+        if (!isActive) {
+          bgAt = Date.now()
+          return
+        }
+        const mode = settings.settings.splashMode || 'every'
+        if (mode !== 'every') return
+        if (!bgAt || Date.now() - bgAt < 60_000) return
+        bgAt = 0
+        if (isBootSplashVisible()) return
+        showBootSplash()
+        hideBootSplash()
+      })
+    } catch {}
+  }
+
   // 点系统通知 → 跳到对应页面（extra.path 由 bridge/notify.ts 写入）
   if (Capacitor.isNativePlatform()) {
     try {
@@ -403,6 +426,16 @@ onUnmounted(() => {
       </nav>
 
       <div class="side-foot">
+        <SidePomodoro />
+        <RouterLink
+          to="/notes"
+          class="nav-item side-notes"
+          :class="{ 'router-link-active': activePath === '/notes' }"
+          title="笔记"
+        >
+          <Icon name="note" :size="17" />
+          <span>笔记</span>
+        </RouterLink>
         <div class="side-account">
           <template v-if="auth.loggedIn">
             <div
@@ -464,6 +497,18 @@ onUnmounted(() => {
           aria-label="快捷菜单"
           :style="{ left: userMenuPos.left + 'px', bottom: userMenuPos.bottom + 'px' }"
         >
+          <RouterLink
+            :to="USER_MENU_SEARCH.to"
+            class="user-menu-item"
+            :class="{ active: activePath === USER_MENU_SEARCH.to }"
+            role="menuitem"
+            @click="closeUserMenu"
+          >
+            <Icon :name="USER_MENU_SEARCH.icon" :size="16" />
+            <span>{{ USER_MENU_SEARCH.label }}</span>
+            <kbd class="user-menu-kbd">Ctrl K</kbd>
+          </RouterLink>
+          <div class="user-menu-sep"></div>
           <RouterLink
             v-for="item in userMenuItems"
             :key="item.to"
