@@ -1,12 +1,12 @@
 {
-  "versionCode": 112,
-  "versionName": "0.4.108",
-  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.108-restore/BiliLite-0.4.108-debug.apk",
-  "sha256": "9acfc8203ae499e889c6a824a8b5415006b910cbe7087d06654ce33a2b2b56e5",
-  "size": 7640207,
-  "publishedAt": "2026-12-15T08:10:17+08:00",
+  "versionCode": 113,
+  "versionName": "0.4.109",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.109-restore/BiliLite-0.4.109-debug.apk",
+  "sha256": "ca863e6c99bfb0581a096bf2382d02753008236011aa737f2c1a426769f1c352",
+  "size": 7640353,
+  "publishedAt": "2026-12-15T08:30:14+08:00",
   "notes": [
-    "学习页精简：删掉计时区与学习进度/学习清单，继续学习卡片右上角可删除",
-    "番茄钟统一从左侧栏/全屏操作；继续学习右上角垃圾桶=删除这条观看记录"
+    "学习页布局调整：专注目标与专注记录并排同一行（左 1.6 : 右 1，等高）",
+    "今日统计整行全宽在最上；窄屏自动上下堆叠"
   ]
 }

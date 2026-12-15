@@ -11,6 +11,7 @@ import { useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
 import BiliImage from '@/components/BiliImage.vue'
 import FocusPanel from '@/components/FocusPanel.vue'
+import FocusOverview from '@/components/FocusOverview.vue'
 import FocusRecords from '@/components/FocusRecords.vue'
 import { usePomodoroStore } from '@/stores/pomodoro'
 import { useLearnStore } from '@/stores/learn'
@@ -107,26 +108,59 @@ onMounted(async () => {
       </div>
     </section>
 
-    <FocusPanel />
+    <!-- 本机 0.4.109：今日统计整行全宽；「专注目标」与「专注记录」并排同一行（窄屏自动上下堆叠） -->
+    <FocusOverview compact />
 
-    <!-- 本机 0.4.108：只保留「专注记录」（学习进度/学习清单区已删，进度看顶部继续学习） -->
-    <div class="learn-records">
-      <FocusRecords />
+    <div class="learn-cols" data-learn-cols>
+      <div class="learn-col learn-col-main">
+        <FocusPanel />
+      </div>
+      <aside class="learn-col learn-col-side">
+        <FocusRecords />
+      </aside>
     </div>
   </div>
 </template>
 
 <style scoped>
-.learn-records {
-  min-width: 0;
-  margin-top: 16px;
+/* 本机 0.4.109：专注目标（左 1.6）与专注记录（右 1）同一行，等高；窄屏（≤900px）上下堆叠 */
+.learn-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+  gap: 16px;
+  align-items: stretch;
 }
-.learn-records :deep(.rec) {
+.learn-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.learn-col-main :deep(.focus) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.learn-col-main :deep(.panel.ft) {
+  flex: 1;
+}
+.learn-col-side :deep(.rec) {
+  flex: 1;
+  min-height: 0;
   max-height: 560px;
   display: flex;
   flex-direction: column;
 }
-.learn-records :deep(.rec-scroll) { overflow: auto; }
+.learn-col-side :deep(.rec-scroll) {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+}
+@media (max-width: 900px) {
+  .learn-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 
 /* ---------- 继续学习横排（本机 0.4.107） ---------- */
 .continue-sec {

@@ -1,9 +1,8 @@
 <script setup lang="ts">
-/** 专注计时面板：任务绑定、正计时/番茄钟、开始结束、全屏圆环 */
+/** 专注面板：专注目标（FocusTargets）+ 全屏圆环 + 绑定目标弹窗（0.4.109：概览移到 LearnView，和专注记录并排）*/
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import Icon from '@/components/Icon.vue'
 import FocusTargets from '@/components/FocusTargets.vue'
-import FocusOverview from '@/components/FocusOverview.vue'
 import { useSettingsStore, makeFocusTarget } from '@/stores/settings'
 import { usePomodoroStore } from '@/stores/pomodoro'
 import { useLearnStore } from '@/stores/learn'
@@ -181,11 +180,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="rootEl" class="focus" :data-elapsed="pomo.elapsedSeconds">
-    <FocusOverview compact />
-    <div class="focus-layout">
-      <div class="panel ft">
-        <FocusTargets />
-      </div>
+    <div class="panel ft" data-focus-targets>
+      <FocusTargets />
     </div>
 
     <div v-if="full" class="focus-full">
@@ -317,15 +313,6 @@ onBeforeUnmount(() => {
   min-width: 64px;
   padding: 0 10px;
   font-size: 12px;
-}
-.focus-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-.focus-right {
-  min-width: 0;
 }
 .ft {
   padding: 14px 16px 12px;

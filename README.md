@@ -562,3 +562,10 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - 改动：①「继续学习」每张卡片右上角加删除按钮（确认后清掉该视频进度并从横排消失）；②删除「专注目标」卡右侧的计时区（番茄钟/正计时/圆环/开始/重置/时长/全屏——计时统一走左侧栏番茄钟和全屏圆环，目标行 ▶ 仍可开一轮）；③删除「学习进度 / 学习清单」两个 tab 与列表，学习页只剩 继续学习横排 → 今日统计 → 专注目标 → 专注记录。
 - 验收：`check-learn108.mjs` 23/23；适配 `check-countup`（重写为纯侧栏版 35/35）、`check-sidepomo` 19/19、`check-backup` 55/55（版本改为动态读取）；其余回归全过。
 - APK：`BiliLite-0.4.108-debug.apk`，7,640,207 B，sha256 `9acfc8203ae499e889c6a824a8b5415006b910cbe7087d06654ce33a2b2b56e5`，versionCode 112 / 0.4.108。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.108-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.108-restore)。详见 [docs/138-学习页精简与继续学习删除.md](docs/138-学习页精简与继续学习删除.md)。
+
+## 专注目标与专注记录并排（0.4.109）
+
+- 用户要求：「专注目标和专注记录放在同一行」；选择：左 1.6 : 右 1 / 今日统计保持整行全宽在最上 / 窄屏自动上下堆叠。
+- 改动：学习页 `LearnView.vue` 把 `<FocusOverview compact />` 提到外面整行（今日统计 → 继续学习横排 → 今日统计整行 → `.learn-cols` 两栏），左栏 `<FocusPanel />`（专注目标）、右栏 `<FocusRecords />`（专注记录，max-height 560px 自己滚动），`align-items: stretch` 等高；`@media (max-width: 900px)` 单列堆叠。`FocusPanel.vue` 移出概览并去掉 `.focus-layout` 包裹。功能无变化。
+- 验收：`check-learn109.mjs` 21/21；回归 check-learn108 23/23、check-countup 35/35、check-sidepomo 19/19、check-resume107 17/17、check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-update 17/17、check-play99 8/8、check-login98 15/15、check-noach 13/13、check-backup 55/55。
+- APK：`BiliLite-0.4.109-debug.apk`，7,640,353 B，sha256 `ca863e6c99bfb0581a096bf2382d02753008236011aa737f2c1a426769f1c352`，versionCode 113 / 0.4.109。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.109-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.109-restore)。详见 [docs/139-专注目标与专注记录并排.md](docs/139-专注目标与专注记录并排.md)。
