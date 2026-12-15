@@ -1,14 +1,14 @@
 /**
- * 数据备份的本地快照与可见副本（本机 0.4.104）
+ * 数据备份的本地快照与可见副本（本机 0.4.104，0.4.105 起改为纯手动）
  *
  * - 快照：把当前全量数据（所有表 + 设置 + 番茄）写成 JSON，存在 App 私有目录
  *   `files/backups/`（安卓原生用 Filesystem Directory.Data；浏览器预览落 localStorage），
  *   最多保留 7 份，超出按时间删最旧的。
- * - 可见副本：每天自动快照 / 手动备份时，额外往系统「下载/BiliLite/」写一份
+ * - 可见副本：手动「导出全部数据」时，额外往系统「下载/BiliLite/」写一份
  *   （安卓经 BackupStore 原生插件走 MediaStore，浏览器预览写 localStorage），最多留 14 份，
  *   方便 WPS / 网盘 / 文件管理器直接找到备份文件。
- * - 触发：打开 App 时若今天还没拍过就自动拍一份（autoSnapshotIfNeeded）；
- *   导入 / 恢复前各拍一份（before-import / before-restore）；设置页「立即备份」（manual）。
+ * - 触发：0.4.105 起**不再自动备份**——只有设置页「立即备份」会拍快照（manual）；
+ *   （历史版本里的 auto / before-import / before-restore / before-reset 快照仍可识别与恢复）
  */
 import { Capacitor } from '@capacitor/core'
 import { bili } from '@/bridge'
@@ -44,7 +44,6 @@ export function notifyBackupChanged() {
 const SNAP_KEEP = 7
 const PUBLIC_KEEP = 14
 const LS_SNAPS = 'study-bili-snapshots'
-const LS_LAST_AUTO = 'study-bili-snap-last-auto'
 const LS_PUBLIC = 'study-bili-public-backups'
 
 export const SNAP_REASON_LABELS: Record<SnapReason, string> = {
@@ -64,10 +63,6 @@ function stampOf(d: Date): string {
   return d.toISOString().slice(0, 19).replace(/[:T]/g, '-')
 }
 
-function todayKey(d = new Date()): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
 async function appVersion(): Promise<string> {
   try {
     const res = await bili.ping()
@@ -77,7 +72,7 @@ async function appVersion(): Promise<string> {
     /* 忽略：取不到版本号不影响备份 */
   }
   // 浏览器预览里 mock 桥不报版本号：用当前构建版本兜底，保证文件名与 payload.version 一致
-  return '0.4.104'
+  return '0.4.105'
 }
 
 async function buildPayload(): Promise<any> {
@@ -315,12 +310,12 @@ export async function writePublicCopy(text: string, version: string, at = Date.n
  * 立刻拍一份本机快照
  *
  * - `payload` 不传则现收集（全表 + 设置 + 番茄）
- * - `copyPublic` 默认：auto / manual 会顺带往「下载/BiliLite」写一份可见副本
+ * - 0.4.105 起只拍本机快照，**不再顺带写「下载/BiliLite」副本**（副本只在手动导出时写）
  * - 数据一条都没有（`total === 0`）时跳过，返回 null
  */
 export async function takeSnapshot(
   reason: SnapReason,
-  opts: { payload?: any; copyPublic?: boolean } = {},
+  opts: { payload?: any } = {},
 ): Promise<SnapshotInfo | null> {
   const payload = opts.payload || (await buildPayload())
   const desc = describeBackup(payload)
@@ -339,27 +334,12 @@ export async function takeSnapshot(
     writeWebSnaps(list)
   }
   await pruneSnapshots()
-  const withPublic = opts.copyPublic ?? (reason === 'auto' || reason === 'manual')
-  if (withPublic) await writePublicCopy(text, version, at)
   notifyBackupChanged()
   return info
 }
 
-/** 每天首次打开 App 时自动拍一份；今天已拍过则跳过 */
-export async function autoSnapshotIfNeeded(): Promise<SnapshotInfo | null> {
-  try {
-    const today = todayKey()
-    if (localStorage.getItem(LS_LAST_AUTO) === today) return null
-    const info = await takeSnapshot('auto')
-    if (info) localStorage.setItem(LS_LAST_AUTO, today)
-    return info
-  } catch {
-    return null
-  }
-}
-
 /**
- * 用一份快照恢复：先自动拍一份「恢复前」快照，再把所有表与设置整体替换成快照内容。
+ * 用一份快照恢复：把所有表与设置整体替换成快照内容（0.4.105 起不再自动先拍「恢复前」快照）。
  * 调用方负责 `learn.init(true)` 与刷新页面。
  */
 export async function restoreSnapshot(
@@ -367,11 +347,6 @@ export async function restoreSnapshot(
 ): Promise<{ total: number; keys: string[]; settingsPatch: Record<string, any> } | null> {
   const payload = await readSnapshot(name)
   if (!payload) return null
-  try {
-    await takeSnapshot('before-restore')
-  } catch {
-    /* 拍不上也继续恢复 */
-  }
   const res = await applyBackup(payload, 'replace')
   const prefRes = applyBackupPrefs(payload, 'replace')
   notifyBackupChanged()

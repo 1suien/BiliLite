@@ -533,3 +533,11 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - 不备份：B 站登录态；本地视频**文件本体**（只存清单，恢复后可能需重新导入文件）。
 - 验收：`tools/browser/check-backup.mjs` 46/46；回归 check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-countup 37/37、check-sidepomo 23/23、check-update 17/17、check-play99 8/8、check-login98 15/15、check-noach 13/13。
 - APK：`BiliLite-0.4.104-debug.apk`，7,640,484 B，sha256 `a464f1c8b117cd364c25b879fe7d44f0ef9f9d267bc692b48c1e3d0e7fec1ac7`，versionCode 108 / 0.4.104。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.104-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.104-restore)。详见 [docs/134-全部数据备份.md](docs/134-全部数据备份.md)。
+
+## 取消自动备份（0.4.105）
+
+- 用户 12/15 说「不设置自动备份」并确认「全部去掉自动」：**不再每天自动拍快照、不再自动写「下载/BiliLite」副本、导入/恢复前也不再自动拍快照**。
+- 只保留手动：设置 → 数据 →「本机备份」→**「立即备份」**（手动拍 1 份，留 7 份，列表可恢复）；**「导出全部数据」**（安卓写 `下载/BiliLite/bililite-backup-v0.4.105-<时间>.json`，留 14 份）；**「导入全部数据…」**（预览后选合并/覆盖）；从已有快照恢复（恢复前不自动再拍，请先手动备份）。
+- 旧 0.4.104 拍下的「每日自动 / 导入前 / 恢复前」快照仍在列表里可恢复；旧备份（schema 1/2/3）仍可导入。
+- 验收：`tools/browser/check-backup.mjs` 50/50（纯手动语义：首次/重载不自动拍、立即备份、导出、合并/覆盖、导入与恢复前不自动拍、只留 7 份、副本提示）；回归 check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-countup 37/37、check-sidepomo 23/23、check-update 17/17、check-play99 8/8、check-login98 15/15、check-noach 13/13。
+- APK：`BiliLite-0.4.105-debug.apk`，7,640,156 B，sha256 `88d7ca71db661388cbbd7ff078cae46d0da804af2e0f2e755f592764b39591d3`，versionCode 109 / 0.4.105。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.105-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.105-restore)。详见 [docs/135-取消自动备份.md](docs/135-取消自动备份.md)。

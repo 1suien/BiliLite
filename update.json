@@ -1,12 +1,12 @@
 {
-  "versionCode": 108,
-  "versionName": "0.4.104",
-  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.104-restore/BiliLite-0.4.104-debug.apk",
-  "sha256": "a464f1c8b117cd364c25b879fe7d44f0ef9f9d267bc692b48c1e3d0e7fec1ac7",
-  "size": 7640484,
-  "publishedAt": "2026-12-15T03:49:32+08:00",
+  "versionCode": 109,
+  "versionName": "0.4.105",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.105-restore/BiliLite-0.4.105-debug.apk",
+  "sha256": "88d7ca71db661388cbbd7ff078cae46d0da804af2e0f2e755f592764b39591d3",
+  "size": 7640156,
+  "publishedAt": "2026-12-15T06:12:26+08:00",
   "notes": [
-    "全部数据备份：每天自动快照 7 份 + 修复导出/导入（补笔记文件夹/独立笔记/名句收藏，导入可选合并/覆盖）+ 自动写「下载/BiliLite」副本（留 14 份）",
-    "设置 → 数据：立即备份 / 从快照恢复 / 覆盖导入；本地视频只备份清单"
+    "全部数据备份改为纯手动：去掉每日自动快照、导入/恢复前自动快照与自动写下载目录副本",
+    "设置 → 数据：「立即备份」手动拍快照（留 7 份）；「导出全部数据」才写 下载/BiliLite"
   ]
 }

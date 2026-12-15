@@ -64,7 +64,7 @@ const conf = computed(() => settings.settings)
 const busy = ref(false)
 
 /** 本机构建版本兜底（真实版本号以桥上报为准，见 dataVersion） */
-const DATA_VERSION = '0.4.104'
+const DATA_VERSION = '0.4.105'
 
 /** 数据概览：各表条数与总条数（进页面时刷新） */
 const overview = ref<{ rows: { label: string; count: number }[]; total: number } | null>(null)
@@ -144,7 +144,7 @@ async function loadSnaps() {
   }
 }
 
-/** 手动拍一份本机快照 + 「下载/BiliLite」可见副本 */
+/** 手动拍一份本机快照（0.4.105 起不自动备份，也不自动写下载目录副本） */
 async function snapshotNow() {
   if (snapBusy.value) return
   snapBusy.value = true
@@ -163,12 +163,12 @@ async function snapshotNow() {
   }
 }
 
-/** 用一份本机快照恢复（覆盖模式；恢复前会自动再拍一份当前数据） */
+/** 用一份本机快照恢复（覆盖模式；0.4.105 起不会自动预拍当前数据） */
 async function restoreFromSnapshot(s: SnapshotInfo) {
   if (snapBusy.value) return
   const yes = await ui.confirm(
     '恢复这份备份？',
-    `${snapTime(s.at)} · ${SNAP_REASON_LABELS[s.reason] || s.reason} · ${s.total} 条（${snapSize(s.bytes)}）\n\n会把当前全部数据与设置整体替换成这份快照；恢复前会自动先备份当前数据。`,
+    `${snapTime(s.at)} · ${SNAP_REASON_LABELS[s.reason] || s.reason} · ${s.total} 条（${snapSize(s.bytes)}）\n\n会把当前全部数据与设置整体替换成这份快照；不会自动备份当前数据，如需保留请先点「立即备份」。`,
     '恢复',
   )
   if (!yes) return
@@ -444,8 +444,6 @@ async function doImport() {
   const mode = importMode.value
   importing.value = true
   try {
-    // 导入前先自动拍一份当前数据快照（失败不影响导入）
-    await takeSnapshot('before-import').catch(() => {})
     // 弹层里的 payload 被 Vue 包成了响应式代理：IndexedDB 的 structured clone 不认 Proxy，
     // 解包失败会报「could not be cloned」→ 这里先转成纯对象再交给备份逻辑
     const payload = JSON.parse(JSON.stringify(st.payload))
@@ -777,18 +775,18 @@ onUnmounted(() => {
         />
       </div>
       <div class="field">
-        <label>本机自动备份</label>
+        <label>本机备份</label>
         <div class="row" style="gap: 8px; flex-wrap: wrap; align-items: center">
           <button class="btn" :disabled="snapBusy" data-backup-now @click="snapshotNow">
             <span v-if="snapBusy" class="spinner" />
             <Icon v-else name="archive" :size="14" /> 立即备份
           </button>
           <span class="hint" data-snap-hint>
-            每天首次打开自动存一份；导入 / 恢复前也会自动存。本机保留最近 7 份，随时可回滚。
+            不会自动备份：只有点「立即备份」才会拍一份本机快照，保留最近 7 份，随时可回滚。
           </span>
         </div>
         <div v-if="!snaps.length" class="hint" style="grid-column: 2; margin-top: 8px" data-snap-empty>
-          还没有备份：点「立即备份」或先看几段视频 / 记点笔记，明天自动备份就有了。
+          还没有备份：点「立即备份」拍一份。
         </div>
         <div v-else class="snap-list" style="grid-column: 2" data-snap-list>
           <div v-for="s in snaps" :key="s.name" class="snap-row" data-snapshot-item>
@@ -811,7 +809,7 @@ onUnmounted(() => {
           <template v-if="publicCopies.length">
             「下载/BiliLite」里已有 {{ publicCopies.length }} 份备份副本（最新 {{ snapTime(publicCopies[0].at) }}）
           </template>
-          <template v-else>「下载/BiliLite」里还没有备份副本（备一次或等明天自动备份）</template>
+          <template v-else>「下载/BiliLite」里还没有备份副本（点「导出全部数据」会写一份）</template>
         </div>
       </div>
       <div class="field">
@@ -924,7 +922,7 @@ onUnmounted(() => {
             @click="importMode = 'replace'"
           >
             <b>覆盖</b>
-            <span>清空本机全部数据与设置，整体替换成这份备份（覆盖前会自动先备份当前数据）</span>
+            <span>清空本机全部数据与设置，整体替换成这份备份（不会自动备份当前数据）</span>
           </button>
         </div>
         <div class="row" style="justify-content: flex-end; gap: 8px; margin-top: 14px">

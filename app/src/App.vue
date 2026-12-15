@@ -29,7 +29,6 @@ import { useRemindStore } from '@/stores/remind'
 import { Capacitor } from '@capacitor/core'
 import { App as CapApp } from '@capacitor/app'
 import { hideBootSplash, isBootSplashVisible, showBootSplash } from '@/utils/bootSplash'
-import { autoSnapshotIfNeeded } from '@/utils/snapshots'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { useUpsStore } from '@/stores/ups'
 import { bili } from '@/bridge'
@@ -330,8 +329,6 @@ onMounted(async () => {
     },
     { deep: true },
   )
-  // 本机 0.4.104：每天首次打开自动备份一份（本机快照 + 下载/BiliLite 副本），失败不影响使用
-  autoSnapshotIfNeeded().catch(() => {})
   // 本机 0.4.69：从后台回到前台时重放开屏 2 秒（离开 ≥ 60 秒才放，避免切通知/全屏也闪）
   if (Capacitor.isNativePlatform()) {
     try {
