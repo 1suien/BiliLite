@@ -569,3 +569,12 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - 改动：学习页 `LearnView.vue` 把 `<FocusOverview compact />` 提到外面整行（今日统计 → 继续学习横排 → 今日统计整行 → `.learn-cols` 两栏），左栏 `<FocusPanel />`（专注目标）、右栏 `<FocusRecords />`（专注记录，max-height 560px 自己滚动），`align-items: stretch` 等高；`@media (max-width: 900px)` 单列堆叠。`FocusPanel.vue` 移出概览并去掉 `.focus-layout` 包裹。功能无变化。
 - 验收：`check-learn109.mjs` 21/21；回归 check-learn108 23/23、check-countup 35/35、check-sidepomo 19/19、check-resume107 17/17、check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-update 17/17、check-play99 8/8、check-login98 15/15、check-noach 13/13、check-backup 55/55。
 - APK：`BiliLite-0.4.109-debug.apk`，7,640,353 B，sha256 `ca863e6c99bfb0581a096bf2382d02753008236011aa737f2c1a426769f1c352`，versionCode 113 / 0.4.109。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.109-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.109-restore)。详见 [docs/139-专注目标与专注记录并排.md](docs/139-专注目标与专注记录并排.md)。
+
+
+## 修复续播一直加载（0.4.110）
+
+- 用户反馈：「别人的软件点击就继续播放，我的一直加载」。
+- 根因：真实 B 站 DASH 续播时，MSE 拼接后的首帧可播起点比续播点略晚（请求 100.0s、`buffered` 实际从 100.12s 起），`currentTime=100` 落在缓冲区间之前 → 永久 `seeking` + `onSeeking` 触发反复重建 MSE；同时 `normTrack` 丢了 `segmentBase` 导致 `segment_base` 快路径从未生效。
+- 修复：`app/src/player/buffered.ts` 新增 `clampSeekToBuffered`（续播点夹进实际缓冲区间）；`dash.ts` 的 `normTrack` 保留 `segmentBase`、`openDash` 先等 `<video>.buffered` 再跳并加 `resumeWatch` 看门狗（连夹 4 次仍卡 → `switchToDirect` 直链兜底）、`jumpWhenBuffered` 同样夹区间。
+- 验证：单测 `test-buffered.mjs` 17/17；真实 DASH `t=100`（100→126.8、readyState=4、`segment_base seek` 快路径）、`t=150`（150→176.8）、`t=0` 正常；回归 check-play99 8/8、check-resume107 17/17、check-learn108 23/23、check-learn109 21/21、check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-countup 35/35、check-sidepomo 19/19、check-update 17/17、check-login98 15/15、check-noach 13/13、check-backup 55/55。
+- APK：`BiliLite-0.4.110-debug.apk`，7,641,042 B，sha256 `95f4455ff6a44321fe5f59c34e04a714b9dfd98b5cd0dc86c64056cdecb2619a`，versionCode 114 / 0.4.110。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.110-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.110-restore)。详见 [docs/140-修复续播一直加载.md](docs/140-修复续播一直加载.md)。

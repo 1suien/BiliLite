@@ -25,6 +25,7 @@
  * setDurationHint / stat 同理，都是可选扩展，不影响既有调用。
  */
 import type { PlayUrl } from '@/types'
+import { clampSeekToBuffered, type BufferedRange } from './buffered'
 
 /* ------------------------------- 对外类型 ------------------------------- */
 
@@ -397,10 +398,20 @@ interface DashPayload {
 }
 
 function normTrack(t: any, audio = false): DashTrack {
+  // 本机定制 0.4.110：segment_base / segmentBase 必须原样带下去，否则 probeRanged 的
+  // segment_base 快路径（按 index_range 只拉 sidx）永远走不到，只能退回拉前 64KB 再找 sidx
+  const raw = (t && (t.segmentBase || t.segment_base || t.SegmentBase)) || null
+  const segmentBase = raw
+    ? {
+        initialization: raw.initialization ?? raw.init ?? undefined,
+        indexRange: raw.indexRange ?? raw.index_range ?? undefined,
+      }
+    : undefined
   return {
     id: Number(t && t.id) || 0,
     url: String(trackUrl(t) || ''),
     backup: trackBackup(t),
+    segmentBase,
     codecs: String((t && t.codecs) || ''),
     mimeType: String((t && t.mimeType) || (audio ? 'audio/mp4' : 'video/mp4')),
     width: Number(t && t.width) || 0,
@@ -814,18 +825,87 @@ class DashKernel implements DashPlayer {
     if (!got) log('load: 首段数据超时，仍按后台流继续')
     this.ready = true
 
+    if (startTime > 0.5 && !this.usedFallbackFromZero) {
+      // 等 <video> 自己的 buffered 出现再跳（0.4.110）：太早跳会被 onSeeking 判成「不在缓冲里」而重建一次
+      await this.waitVideoBuffered(gen, 1200)
+      if (gen !== this.gen || this.destroyed) return
+    }
     if (startTime > 0.5) {
       if (this.usedFallbackFromZero) {
         // 顺序拉的情况下，等缓冲区盖住起播点再跳
         this.jumpWhenBuffered(startTime, gen).catch(() => {})
-      } else {
+      } else if (!this.seekIntoBuffered(startTime)) {
         try {
           this.video.currentTime = startTime
         } catch {}
       }
+      // 本机定制 0.4.110：续播首帧 PTS 可能比目标晚一点点，直接跳会一直卡在 seeking
+      this.resumeWatch(startTime, gen)
     }
     this.hooks.onDuration?.(this.getDuration())
     this.status('')
+  }
+
+  /** 等 <video> 的 buffered 出现（最多 ms 毫秒，0.4.110） */
+  private async waitVideoBuffered(gen: number, ms: number) {
+    const t0 = Date.now()
+    while (Date.now() - t0 < ms) {
+      if (gen !== this.gen || this.destroyed) return
+      if (this.bufferedRanges().length) return
+      await sleep(60)
+    }
+  }
+
+  /** 当前 <video> 已缓冲区间列表 */
+  private bufferedRanges(): BufferedRange[] {
+    const out: BufferedRange[] = []
+    try {
+      const b = this.video.buffered
+      for (let i = 0; i < b.length; i++) out.push({ start: b.start(i), end: b.end(i) })
+    } catch {}
+    return out
+  }
+
+  /**
+   * 把 currentTime 夹到实际已缓冲区间里的安全点（本机定制 0.4.110）。
+   * 返回 false 表示目标还没进缓冲（由调用方决定等待/兜底）。
+   */
+  private seekIntoBuffered(sec: number): boolean {
+    const target = clampSeekToBuffered(this.bufferedRanges(), sec)
+    if (target == null) return false
+    try {
+      if (Math.abs(this.video.currentTime - target) > 0.05) this.video.currentTime = target
+    } catch {
+      return false
+    }
+    return true
+  }
+
+  /**
+   * 续播兜底看门狗（本机定制 0.4.110）：续播后若 <video> 仍卡在 seeking（readyState<2），
+   * 连续把目标夹进缓冲区间；试几次还不行就交上层切可定位直链流（onSlowSeek）。
+   */
+  private resumeWatch(sec: number, gen: number) {
+    let tries = 0
+    const tick = () => {
+      if (gen !== this.gen || this.destroyed) return
+      const el = this.video
+      if (!el) return
+      if (!el.seeking && el.readyState >= 2) return
+      tries += 1
+      const ok = this.seekIntoBuffered(sec)
+      if (ok && tries === 1) log('resume seek 夹进缓冲区间', 'sec=' + sec, 'cur=' + (el.currentTime || 0).toFixed(2))
+      if (tries < 4) {
+        setTimeout(tick, 700)
+        return
+      }
+      if (el.seeking || el.readyState < 2) {
+        const b = this.bufferedRanges().map((r) => r.start.toFixed(2) + '-' + r.end.toFixed(2)).join(',')
+        log('resume seek 仍然卡住，交给上层切可定位流', 'sec=' + sec, 'buffered=' + b)
+        this.hooks.onSlowSeek?.(sec)
+      }
+    }
+    setTimeout(tick, 900)
   }
 
   /** 等首个缓冲出现（说明有数据了） */
@@ -1495,8 +1575,10 @@ class DashKernel implements DashPlayer {
       const end = this.bufferedEnd()
       // 本机 0.4.62：差 1.5 秒以内就当作可跳（追加粒度常停在目标前一点点，原来会永远等不到）
       if (end >= sec - 1.5) {
+        // 本机定制 0.4.110：v.currentTime 也要夹进实际缓冲区间，避免目标落在区间起点之前卡死 seeking
+        const target = clampSeekToBuffered(this.bufferedRanges(), sec)
         try {
-          this.video.currentTime = Math.min(sec, Math.max(0, end - 0.05))
+          this.video.currentTime = target != null ? target : Math.min(sec, Math.max(0, end - 0.05))
         } catch {}
         this.status('')
         return
@@ -1516,7 +1598,8 @@ class DashKernel implements DashPlayer {
     this.status('')
     if (end > 0.5) {
       try {
-        this.video.currentTime = Math.max(0, end - 1)
+        const safe = clampSeekToBuffered(this.bufferedRanges(), Math.max(0, end - 1))
+        this.video.currentTime = safe != null ? safe : Math.max(0, end - 1)
       } catch {}
     }
     this.kickPlay()
