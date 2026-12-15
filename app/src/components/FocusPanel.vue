@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 专注计时面板：任务绑定、正计时/番茄钟、开始结束、全屏圆环 */
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import Icon from '@/components/Icon.vue'
 import FocusTargets from '@/components/FocusTargets.vue'
 import FocusOverview from '@/components/FocusOverview.vue'
@@ -45,10 +45,11 @@ const targets = computed(() =>
   Array.isArray(settings.settings.focusTargets) ? settings.settings.focusTargets : [],
 )
 const targetNames = computed(() => targets.value.filter((t) => !t.archived).map((t) => t.name))
-/** 面板上显示的时钟 */
-const clockText = computed(() => formatClock(pomo.running ? pomo.remain : pomo.totalSeconds))
-/** 进度百分比（0~100） */
+/** 面板上显示的时钟：番茄钟看剩余，正计时看已过（都在 store 的 clock 里） */
+const clockText = computed(() => pomo.clock)
+/** 进度百分比（0~100）；正计时不画环，记 0 */
 const percent = computed(() => {
+  if (pomo.clockMode === 'countup') return 0
   const total = pomo.totalSeconds || 0
   if (total <= 0) return 0
   const left = pomo.running ? pomo.remain : total
@@ -57,12 +58,10 @@ const percent = computed(() => {
 })
 /** 顶部状态文案 */
 const statusText = computed(() => {
-  // 0.4.30：从课表「开始专注」进来的按计划专注
-  if (pomo.plan && pomo.mode === 'focus') {
-    const d = new Date(pomo.plan.endAt)
-    const hh = String(d.getHours()).padStart(2, '0')
-    const mm = String(d.getMinutes()).padStart(2, '0')
-    return `按计划 · ${pomo.plan.name} · 到 ${hh}:${mm} 结束`
+  if (pomo.clockMode === 'countup') {
+    const n = (pomo.task && pomo.task.name) || ''
+    if (pomo.running) return n ? `${n} · 正计时中` : '正计时中（未绑定目标）'
+    return n || '正计时：选一个目标开始'
   }
   if (pomo.mode === 'break') {
     return pomo.running ? '休息中 · 起来走两步' : '休息时间'
@@ -217,6 +216,18 @@ function onKeydown(e: KeyboardEvent) {
   }
 }
 
+// 侧栏点「全屏」：store 里放一个一次性请求，这里收到就打开全屏圆环
+watch(
+  () => pomo.fullRequest,
+  (v) => {
+    if (v) {
+      pomo.takeFullRequest()
+      full.value = true
+    }
+  },
+  { immediate: true },
+)
+
 onMounted(() => {
   focusDraft.value = pomo.focusMin
   breakDraft.value = pomo.breakMin
@@ -239,10 +250,39 @@ onBeforeUnmount(() => {
             <FocusTargets />
           </div>
           <div class="fh-right">
-            <div class="fh-ring" :class="{ rest: pomo.mode === 'break' }" :style="{ '--p': percent }">
+            <div class="fh-modes" data-focus-modes>
+              <button
+                class="btn sm"
+                :class="['fh-mode-btn', pomo.clockMode === 'pomodoro' ? 'primary' : 'ghost']"
+                :disabled="pomo.running"
+                data-focus-mode="pomodoro"
+                title="倒计时番茄钟：专注 + 休息"
+                @click="pomo.setTimer('pomodoro')"
+              >
+                番茄钟
+              </button>
+              <button
+                class="btn sm"
+                :class="['fh-mode-btn', pomo.clockMode === 'countup' ? 'primary' : 'ghost']"
+                :disabled="pomo.running"
+                data-focus-mode="countup"
+                title="正计时：从 0 往上走，手动结束才停"
+                @click="pomo.setTimer('countup')"
+              >
+                正计时
+              </button>
+            </div>
+            <div
+              class="fh-ring"
+              :class="{ rest: pomo.mode === 'break' && pomo.clockMode !== 'countup', stopwatch: pomo.clockMode === 'countup' }"
+              :style="{ '--p': percent }"
+            >
               <div class="fh-in">
-                <div class="fh-clock focus-clock mono">{{ clockText }}</div>
-                <div class="fh-sub">{{ pomo.running ? '进行中' : '待开始' }} · 已过 {{ percent }}%</div>
+                <div class="fh-clock focus-clock mono" data-focus-clock>{{ clockText }}</div>
+                <div v-if="pomo.clockMode === 'countup'" class="fh-sub">
+                  {{ pomo.running ? '正计时中' : '正计时' }}
+                </div>
+                <div v-else class="fh-sub">{{ pomo.running ? '进行中' : '待开始' }} · 已过 {{ percent }}%</div>
               </div>
             </div>
             <div class="fh-status">{{ statusText }}</div>
@@ -250,7 +290,6 @@ onBeforeUnmount(() => {
               <button class="btn primary" @click="pomo.primaryAction()">{{ pomo.primaryLabel }}</button>
               <button class="btn ghost" :disabled="pomo.running" @click="pomo.reset()">重置</button>
               <button
-                v-if="!pomo.plan"
                 class="btn sm ghost"
                 :title="showSettings ? '收起时长设置' : '设置时长'"
                 aria-label="时长设置"
@@ -267,7 +306,7 @@ onBeforeUnmount(() => {
                 <Icon name="expand" :size="14" />
               </button>
             </div>
-            <div v-if="showSettings && !pomo.plan" class="focus-settings">
+            <div v-if="showSettings" class="focus-settings">
               <div class="row" style="gap: 8px">
                 <label class="fs-lab">专注时长</label>
                 <input
@@ -309,12 +348,30 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-if="full" class="focus-full">
-      <div class="ring" :style="{ '--p': percent }">
+      <div class="ring" :class="{ stopwatch: pomo.clockMode === 'countup' }" :style="{ '--p': percent }">
         <div class="ring-in">
           <div class="ring-clock mono">{{ clockText }}</div>
-          <div class="ring-mode">{{ pomo.mode === 'break' ? '休息' : '专注' }}</div>
+          <div class="ring-mode">{{ pomo.clockMode === 'countup' ? '正计时' : pomo.mode === 'break' ? '休息' : '专注' }}</div>
           <div class="ring-task">{{ (pomo.task && pomo.task.name) || '未绑定目标' }}</div>
         </div>
+      </div>
+      <div class="fh-modes" data-focus-modes-full>
+        <button
+          class="btn sm"
+          :class="pomo.clockMode === 'pomodoro' ? 'primary' : 'ghost'"
+          :disabled="pomo.running"
+          @click="pomo.setTimer('pomodoro')"
+        >
+          番茄钟
+        </button>
+        <button
+          class="btn sm"
+          :class="pomo.clockMode === 'countup' ? 'primary' : 'ghost'"
+          :disabled="pomo.running"
+          @click="pomo.setTimer('countup')"
+        >
+          正计时
+        </button>
       </div>
       <div class="row" style="gap: 10px">
         <button class="btn primary" @click="pomo.primaryAction()">{{ pomo.primaryLabel }}</button>
@@ -432,6 +489,19 @@ onBeforeUnmount(() => {
   transition: background 0.3s linear;
 }
 .fh-ring.rest { background: conic-gradient(var(--ok) calc(var(--p) * 1%), var(--line-strong) 0); }
+/* 正计时：不画进度环，只留一圈静态边 + 中间秒表 */
+.fh-ring.stopwatch { background: var(--line-strong); }
+.ring.stopwatch { background: var(--line); }
+.fh-modes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fh-mode-btn {
+  min-width: 64px;
+  padding: 0 10px;
+  font-size: 12px;
+}
 .fh-in {
   width: 100%;
   height: 100%;

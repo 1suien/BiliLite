@@ -1,12 +1,12 @@
 {
-  "versionCode": 106,
-  "versionName": "0.4.102",
-  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.102-restore/BiliLite-0.4.102-debug.apk",
-  "sha256": "0b1c23ba52402a3168798714b12de22954d3f25fcc97d603b61a4665a714d90a",
-  "size": 7628462,
-  "publishedAt": "2026-12-15T02:22:31+08:00",
+  "versionCode": 107,
+  "versionName": "0.4.103",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.103-restore/BiliLite-0.4.103-debug.apk",
+  "sha256": "2a46e1768ca4a5c1bfe60074d22750e48eeee7cacecbff33ce2ad37a116019a9",
+  "size": 7631545,
+  "publishedAt": "2026-12-15T02:46:11+08:00",
   "notes": [
-    "侧栏新增简易番茄钟（与学习页专注共用计时）",
-    "点卡片回学习页；无网络也能用"
+    "番茄钟新增正计时（从 0 往上走，手动结束记一条已完成记录）",
+    "侧栏番茄钟卡片可展开：模式 / 目标 / 时长 / 全屏"
   ]
 }

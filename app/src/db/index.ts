@@ -534,6 +534,7 @@ export async function addFocusSession(p: Partial<FocusSession> = {}) {
     cover: p.cover || '',
     mode: p.mode || 'focus',
     focusMin: Number(p.focusMin) || 0,
+    ...(p.timer ? { timer: p.timer } : {}),
   }
   try {
     const id = await db.focus.add(rec as FocusSession)

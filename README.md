@@ -516,3 +516,10 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - 与学习页「专注目标 / 开始专注」**共用同一个计时**：侧栏开始，学习页圆环同步走（反之亦然）；切页面计时不停，到点照常发通知/提示音并自动进休息。点卡片空白处跳学习页。
 - 验收：`tools/browser/check-sidepomo.mjs` 23/23；回归 check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-update 17/17、check-play99 8/8。
 - APK：`BiliLite-0.4.102-debug.apk`，7,628,462 B，sha256 `0b1c23ba52402a3168798714b12de22954d3f25fcc97d603b61a4665a714d90a`（完整值见 docs/132），versionCode 106 / 0.4.102。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.102-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.102-restore)。详见 [docs/132-侧栏简易番茄钟.md](docs/132-侧栏简易番茄钟.md)。
+
+## 番茄钟正计时 + 侧栏展开全部功能（0.4.103）
+
+- 番茄钟新增**正计时**：从 `00:00` 往上走；不画进度环（圆环变静态秒表）；手动点「结束专注」并确认后，写一条「已完成」专注记录（计入学习时长），**不进休息、不响铃**；不足 30 秒不记。
+- 学习页大圆环右上角新增「番茄钟 / 正计时」切换；侧栏番茄钟卡片右上角新增展开箭头，展开后是**完整控制区**：模式、目标下拉、专注/休息时长（1~180）、开始/结束、全屏按钮、重置；计时中不能切模式/改时长/换目标。
+- 验收：`tools/browser/check-countup.mjs` 37/37（含用 `page.clock` 快进验证 30 秒门槛与 `completed=true, timer='countup'` 记录）、`check-sidepomo.mjs` 23/23；回归 check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-update 17/17、check-play99 8/8。
+- APK：`BiliLite-0.4.103-debug.apk`，7,631,545 B，sha256 `2a46e1768ca4a5c1bfe60074d22750e48eeee7cacecbff33ce2ad37a116019a9`，versionCode 107 / 0.4.103。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.103-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.103-restore)。详见 [docs/133-番茄钟正计时与侧栏全功能.md](docs/133-番茄钟正计时与侧栏全功能.md)。

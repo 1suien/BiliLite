@@ -16,7 +16,6 @@ import {
 import { todayStr, formatClock, formatDuration } from '@/utils/format'
 import { useUiStore } from '@/stores/ui'
 import { useLearnStore } from '@/stores/learn'
-import { useSlotsStore } from '@/stores/slots'
 import type { FocusSession } from '@/types'
 
 const STORAGE_KEY = 'study-bili-pomodoro'
@@ -27,34 +26,39 @@ const MIN_RECORD_SECONDS = 30
 
 /** 从 localStorage 读上次的番茄设置 */
 function loadPomodoroConfig() {
-  const fallback = { ...DEFAULT_DURATIONS, day: todayStr(), lastTask: null as string | null, plan: null as any }
+  const fallback = {
+    ...DEFAULT_DURATIONS,
+    day: todayStr(),
+    lastTask: null as string | null,
+    clockMode: 'pomodoro' as 'pomodoro' | 'countup',
+  }
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')
     const num = (v: any, d: number) => {
       const n = Number(v)
       return Number.isFinite(n) && n >= 1 && n <= 180 ? Math.round(n) : d
     }
-    const plan =
-      raw.plan && typeof raw.plan === 'object' && Number(raw.plan.endAt) > 0
-        ? {
-            slotId: Number(raw.plan.slotId) || null,
-            name: String(raw.plan.name || '').slice(0, 24) || '专注',
-            bvid: raw.plan.bvid || null,
-            endAt: Number(raw.plan.endAt),
-            minutes: Math.max(1, Math.min(600, Number(raw.plan.minutes) || 25)),
-          }
-        : null
     return {
-      plan,
       day: raw.day || todayStr(),
       focusMin: num(raw.focusMin, DEFAULT_DURATIONS.focusMin),
       // 兼容旧版本的 shortMin 字段
       breakMin: num(raw.breakMin != null ? raw.breakMin : raw.shortMin, DEFAULT_DURATIONS.breakMin),
       lastTask: typeof raw.lastTask === 'string' ? raw.lastTask : null,
+      clockMode: raw.clockMode === 'countup' ? ('countup' as const) : ('pomodoro' as const),
     }
   } catch {
     return fallback
   }
+}
+
+/** 时钟文案：不到 1 小时 mm:ss，超过 1 小时 h:mm:ss（正计时用） */
+function clockOf(sec: number) {
+  const t = Math.max(0, Math.round(Number(sec) || 0))
+  const h = Math.floor(t / 3600)
+  const m = Math.floor((t % 3600) / 60)
+  const ss = t % 60
+  const p = (n: number) => String(n).padStart(2, '0')
+  return h > 0 ? `${h}:${p(m)}:${p(ss)}` : `${p(m)}:${p(ss)}`
 }
 
 /** 用 WebAudio 敲一下提示音（不依赖音频文件） */
@@ -143,14 +147,12 @@ export const usePomodoroStore = defineStore('pomodoro', {
       breakMin: cfg.breakMin,
       /** 'focus' | 'break' */
       mode: 'focus' as 'focus' | 'break',
-      /** 0.4.30：按课表计划开的这一轮（null = 普通番茄钟） */
-      plan: cfg.plan as null | {
-        slotId: number | null
-        name: string
-        bvid: string | null
-        endAt: number
-        minutes: number
-      },
+      /** 计时方式：'pomodoro' 倒计时番茄钟 / 'countup' 正计时秒表（0.4.103） */
+      clockMode: cfg.clockMode as 'pomodoro' | 'countup',
+      /** 界面刷新戳：计时器每 250ms 递增，驱动正计时读数与进度环 */
+      tickStamp: 0,
+      /** 请求打开全屏专注（侧栏「全屏」按钮用，不持久化） */
+      fullRequest: false,
       running: false,
       remain: cfg.focusMin * 60,
       endAt: 0,
@@ -171,24 +173,34 @@ export const usePomodoroStore = defineStore('pomodoro', {
     }
   },
   getters: {
-    minutesOf: (s) => (s.plan ? s.plan.minutes : s.mode === 'focus' ? s.focusMin : s.breakMin),
+    minutesOf: (s) => (s.mode === 'focus' ? s.focusMin : s.breakMin),
     totalSeconds(): number {
       return this.minutesOf * 60
     },
+    isCountup: (s) => s.clockMode === 'countup',
     progress(): number {
       const total = this.totalSeconds
+      if (this.clockMode === 'countup') {
+        // 正计时：按当前专注时长作参考圈（界面不画环，仅保留数据）
+        const elapsed = this.elapsedSeconds
+        return total ? Math.min(1, Math.max(0, elapsed / total)) : 0
+      }
       return total ? Math.min(1, Math.max(0, 1 - this.remain / total)) : 0
     },
     clock: (s) => {
-      const m = Math.floor(s.remain / 60)
-      const sec = s.remain % 60
-      return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
+      if (s.clockMode === 'countup') {
+        s.tickStamp
+        const live = s.running && s.runStart ? Math.floor((Date.now() - s.runStart) / 1e3) : 0
+        return clockOf(Math.max(0, s.focusedSeconds + live))
+      }
+      return clockOf(s.remain)
     },
-    modeLabel: (s) => (s.mode === 'focus' ? '专注' : '休息'),
+    modeLabel: (s) =>
+      s.clockMode === 'countup' ? '正计时' : s.mode === 'focus' ? '专注' : '休息',
     /** 本轮已经过的秒数（暂停时不会继续涨） */
     elapsedSeconds(s): number {
-      // 依赖 remain，保证计时器跳动时重新计算
-      s.remain
+      // 依赖 tickStamp，保证计时器跳动时重新计算
+      s.tickStamp
       const live = s.running && s.runStart ? Math.floor((Date.now() - s.runStart) / 1e3) : 0
       return Math.max(0, Math.round(s.focusedSeconds + live))
     },
@@ -303,6 +315,7 @@ export const usePomodoroStore = defineStore('pomodoro', {
     },
     /** 主按钮文案 */
     primaryLabel(s) {
+      if (s.clockMode === 'countup') return s.running ? '结束专注' : '开始专注'
       return s.running ? (s.mode === 'break' ? '跳过休息' : '结束专注') : '开始专注'
     },
   },
@@ -315,22 +328,6 @@ export const usePomodoroStore = defineStore('pomodoro', {
         this.recordedAt = 0
       }
       this.persist()
-      // 0.4.30：刷新/重启/从后台回来时恢复「按计划专注」
-      if (this.plan && this.mode === 'focus') {
-        const left = Math.round((this.plan.endAt - Date.now()) / 1000)
-        if (left > 0) {
-          if (this.running) {
-            this.endAt = this.plan.endAt
-            this.remain = left
-          } else {
-            this.start()
-          }
-        } else if (!this.running) {
-          // 已经过点了（比如 App 杀进程期间到点）：补记完成并标记课表
-          this.remain = 0
-          await this.finish(true)
-        }
-      }
       // 从后台切回来时补一次 tick（手机息屏后 setInterval 会被节流）
       if (!this.visibilityHooked && typeof document !== 'undefined') {
         this.visibilityHooked = true
@@ -349,7 +346,7 @@ export const usePomodoroStore = defineStore('pomodoro', {
             focusMin: this.focusMin,
             breakMin: this.breakMin,
             lastTask: this.task ? this.task.name : '',
-            plan: this.plan,
+            clockMode: this.clockMode,
           }),
         )
       } catch {}
@@ -367,6 +364,49 @@ export const usePomodoroStore = defineStore('pomodoro', {
         this.runStart = null
       }
     },
+    /** 切换计时方式：番茄钟（倒计时）/ 正计时（秒表）—— 计时中不允许切 */
+    async setTimer(t: 'pomodoro' | 'countup') {
+      if (t !== 'pomodoro' && t !== 'countup') return false
+      if (t === this.clockMode) return true
+      if (this.running) {
+        try {
+          useUiStore().toast('计时进行中不能切换模式，先暂停或结束')
+        } catch {}
+        return false
+      }
+      const pending = this.focusedSeconds > 0 || (this.clockMode === 'pomodoro' && this.remain < this.totalSeconds)
+      if (pending) {
+        let ok = true
+        try {
+          ok = await useUiStore().confirm(
+            '切换计时方式？',
+            '当前这一轮还没结束，切换后这一轮会清零（不记进专注记录）。',
+            '切换',
+          )
+        } catch {
+          ok = true
+        }
+        if (!ok) return false
+      }
+      this.clockMode = t
+      this.mode = 'focus'
+      this.focusedSeconds = 0
+      this.startedAt = 0
+      this.recordedAt = 0
+      this.remain = this.totalSeconds
+      this.tickStamp += 1
+      this.persist()
+      return true
+    },
+    /** 侧栏点「全屏」：让学习页打开全屏大圆环 */
+    requestFull() {
+      this.fullRequest = true
+    },
+    takeFullRequest(): boolean {
+      const v = this.fullRequest
+      this.fullRequest = false
+      return v
+    },
     setDurations(patch: { focusMin?: number; breakMin?: number }) {
       const clamp = (v: any, d: number) => {
         const n = Number(v)
@@ -378,8 +418,8 @@ export const usePomodoroStore = defineStore('pomodoro', {
       if (!this.running && !this.focusedSeconds) this.remain = this.totalSeconds
     },
     setMode(mode: 'focus' | 'break') {
+      if (this.clockMode === 'countup' && mode === 'break') return
       if (['focus', 'break'].includes(mode)) {
-        this.plan = null
         this.stopTick()
         this.accrue()
         this.running = false
@@ -404,78 +444,27 @@ export const usePomodoroStore = defineStore('pomodoro', {
     clearTask() {
       this.setTask(null)
     },
-    /**
-     * 0.4.30：按课表计划开一轮专注。
-     * @param opts.endAt 计划结束时间戳（对齐课表时段结束）；不给就按 minutes 跑
-     * @returns switched = 是否把原来正在跑的轮次按「部分完成」结算后切换过来
-     */
-    async startPlanned(opts: {
-      name: string
-      slotId?: number | null
-      bvid?: string | null
-      endAt?: number
-      minutes?: number
-    }): Promise<{ switched: boolean }> {
-      const name = String(opts.name || '').trim().slice(0, 24) || '专注'
-      const slotId = opts.slotId != null ? Number(opts.slotId) : null
-      const same =
-        this.running &&
-        this.plan &&
-        this.plan.name === name &&
-        (slotId == null ? true : this.plan.slotId === slotId)
-      if (same) return { switched: false }
-      let switched = false
-      if (this.running && this.mode === 'focus') {
-        switched = true
-        await this.finish(false)
-      }
-      const endAt = Number(opts.endAt) || 0
-      const minutes = endAt
-        ? Math.max(1, Math.min(600, Math.ceil((endAt - Date.now()) / 60000)))
-        : Math.max(1, Math.min(600, Math.round(Number(opts.minutes) || this.focusMin)))
-      this.stopTick()
-      this.accrue()
-      this.mode = 'focus'
-      this.plan = {
-        slotId,
-        name,
-        bvid: opts.bvid || null,
-        endAt: endAt || Date.now() + minutes * 60000,
-        minutes,
-      }
-      this.task = { name, bvid: opts.bvid || null, cover: '' }
-      this.focusedSeconds = 0
-      this.startedAt = 0
-      this.recordedAt = 0
-      this.runStart = null
-      this.running = false
-      this.remain = minutes * 60
-      const now = Date.now()
-      this.endAt = this.plan.endAt
-      this.runStart = now
-      this.startedAt = now
-      this.running = true
-      this.remain = Math.max(1, Math.round((this.endAt - now) / 1e3))
-      this.persist()
-      this.tick()
-      this.timer = setInterval(() => this.tick(), 250)
-      return { switched }
-    },
     start() {
       if (this.running) return
+      if (this.clockMode === 'countup') {
+        // 正计时：从 0 往上走，不设结束时刻
+        if (this.mode !== 'focus') this.mode = 'focus'
+        const now = Date.now()
+        if (!this.runStart || (this.focusedSeconds === 0 && !this.startedAt)) {
+          this.focusedSeconds = 0
+          this.recordedAt = 0
+          this.startedAt = now
+        }
+        this.runStart = now
+        this.running = true
+        this.tickStamp += 1
+        this.tick()
+        this.timer = setInterval(() => this.tick(), 250)
+        return
+      }
       if (this.remain <= 0) this.remain = this.totalSeconds
       const now = Date.now()
       this.endAt = now + this.remain * 1e3
-      if (this.plan && this.mode === 'focus') {
-        // 0.4.30：按计划专注时结束点钉在课表时段结束，暂停恢复也不后漂
-        if (this.plan.endAt <= now) {
-          this.plan = null
-          this.remain = this.totalSeconds
-        } else {
-          this.endAt = this.plan.endAt
-          this.remain = Math.max(1, Math.round((this.endAt - now) / 1e3))
-        }
-      }
       // 新的一轮：清空统计
       if (this.remain >= this.totalSeconds || !this.startedAt) {
         this.focusedSeconds = 0
@@ -490,25 +479,31 @@ export const usePomodoroStore = defineStore('pomodoro', {
     pause() {
       if (!this.running) return
       this.accrue()
-      this.remain = Math.max(0, Math.round((this.endAt - Date.now()) / 1e3))
+      if (this.clockMode !== 'countup') {
+        this.remain = Math.max(0, Math.round((this.endAt - Date.now()) / 1e3))
+      }
       this.running = false
       this.stopTick()
+      this.tickStamp += 1
     },
     toggle() {
       this.running ? this.pause() : this.start()
     },
     reset() {
-      this.plan = null
       this.stopTick()
       this.accrue()
       this.running = false
       this.focusedSeconds = 0
       this.startedAt = 0
       this.recordedAt = 0
+      this.runStart = null
       this.remain = this.totalSeconds
+      this.tickStamp += 1
     },
     tick() {
+      this.tickStamp += 1
       if (!this.running) return
+      if (this.clockMode === 'countup') return
       const left = Math.round((this.endAt - Date.now()) / 1e3)
       if (left <= 0) {
         this.remain = 0
@@ -522,45 +517,21 @@ export const usePomodoroStore = defineStore('pomodoro', {
      * @param natural true = 计时自然走完（番茄钟完成），false = 手动结束
      */
     async finish(natural: boolean) {
+
       this.stopTick()
       this.accrue()
       const elapsed = this.elapsedSeconds
-      const isFocus = this.mode === 'focus'
-      const focusSec = isFocus ? elapsed : 0
-      // 0.4.30：按计划开的专注——到点 = 这一项完成（记时长 + 标课表完成），不进番茄休息
-      if (this.plan && isFocus) {
-        const planned = this.plan
-        this.plan = null
-        if (natural) {
-          this.rounds += 1
-          const seconds = focusSec > 0 ? focusSec : planned.minutes * 60
-          const minutes = Math.max(1, Math.round(seconds / 60))
-          const saved =
-            seconds >= MIN_RECORD_SECONDS ? await this.record({ seconds, completed: true }) : null
-          if (saved) {
-            try {
-              const learn = useLearnStore()
-              Promise.resolve(learn.addSeconds(seconds)).catch(() => {})
-            } catch {}
-          }
-          if (planned.slotId != null) {
-            try {
-              useSlotsStore().setStatus(todayStr(), planned.slotId, 'done')
-            } catch {}
-          }
+      if (this.clockMode === 'countup') {
+        // 正计时：手动结束 = 一条「已完成」专注记录；不响铃、不进休息
+        let saved = null
+        if (elapsed >= MIN_RECORD_SECONDS) saved = await this.record({ seconds: elapsed, completed: true })
+        if (saved) {
           try {
-            useUiStore().ok(
-              saved
-                ? `计划完成：「${planned.name}」${minutes} 分钟已记录`
-                : `「${planned.name}」结束（不足 30 秒不计入）`,
-            )
+            const learn = useLearnStore()
+            Promise.resolve(learn.addSeconds(elapsed)).catch(() => {})
           } catch {}
-          notify('⏱ 计划专注完成', `「${planned.name}」${minutes} 分钟已计入学习时长`)
-          beep(2)
-        } else if (focusSec >= MIN_RECORD_SECONDS) {
-          this.record({ seconds: focusSec, completed: false })
           try {
-            useUiStore().ok(`已按「部分完成」记下 ${formatClock(focusSec)} 专注`)
+            useUiStore().ok(`正计时结束：专注 ${formatClock(elapsed)} 已计入学习时长`)
           } catch {}
         } else {
           try {
@@ -572,10 +543,13 @@ export const usePomodoroStore = defineStore('pomodoro', {
         this.focusedSeconds = 0
         this.startedAt = 0
         this.recordedAt = 0
+        this.runStart = null
         this.remain = this.totalSeconds
-        this.persist()
+        this.tickStamp += 1
         return
       }
+      const isFocus = this.mode === 'focus'
+      const focusSec = isFocus ? elapsed : 0
       if (natural && isFocus) {
         this.rounds += 1
         this.persist()
@@ -636,6 +610,22 @@ export const usePomodoroStore = defineStore('pomodoro', {
         this.start()
         return
       }
+      if (this.clockMode === 'countup') {
+        const elapsed = this.elapsedSeconds
+        const sub =
+          elapsed >= 30
+            ? `已专注 ${formatClock(elapsed)}，会按「已完成」记进专注记录。`
+            : `这一轮只走了 ${formatClock(elapsed)}，不到 30 秒不会记进专注记录。`
+        let ok = true
+        try {
+          ok = await useUiStore().confirm('结束这次专注？', sub, '结束专注')
+        } catch {
+          ok = true
+        }
+        if (!ok) return
+        await this.finish(false)
+        return
+      }
       if (this.mode === 'focus') {
         const elapsed = this.elapsedSeconds
         const sub =
@@ -669,8 +659,11 @@ export const usePomodoroStore = defineStore('pomodoro', {
         cover: this.task ? this.task.cover : '',
         mode: 'focus',
         focusMin: this.focusMin,
+        timer: this.clockMode,
       })
-      if (saved) await this.loadStats()
+      if (saved) {
+        await this.loadStats()
+      }
       return saved
     },
     async loadStats() {
