@@ -1,12 +1,12 @@
 {
-  "versionCode": 115,
-  "versionName": "0.4.111",
-  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.111-restore/BiliLite-0.4.111-debug.apk",
-  "sha256": "ad49a4dc2b9f64e7ac16e16190cc122049de356f7b0177cc07eee9db735a7077",
-  "size": 7643686,
-  "publishedAt": "2026-12-15T10:25:58+08:00",
+  "versionCode": 116,
+  "versionName": "0.4.112",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.112-restore/BiliLite-0.4.112-debug.apk",
+  "sha256": "f762bab0f55b98136a4f344fcb085629b248da674350ae5ac0f34250e42c6322",
+  "size": 7653084,
+  "publishedAt": "2026-12-15T11:12:36+08:00",
   "notes": [
-    "换原生 ExoPlayer 播放内核：进播放页自动全屏原生起播，起播快、拖动准、续播同一条进度",
-    "设置 → 播放 → 播放内核：可切回仅网页播放器（小窗/字幕/页面内切清晰度）"
+    "原生 ExoPlayer 嵌进播放区播放（不跳全屏页）：起播快、拖动准，网页控制条/笔记/分P/简介都在",
+    "设置 → 播放 → 播放内核：可切「仅网页播放器」；原生失败自动回退网页播放器"
   ]
 }

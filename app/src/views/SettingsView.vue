@@ -65,7 +65,7 @@ const conf = computed(() => settings.settings)
 const busy = ref(false)
 
 /** 本机构建版本兜底（真实版本号以桥上报为准，见 dataVersion） */
-const DATA_VERSION = '0.4.111'
+const DATA_VERSION = '0.4.112'
 
 /** 数据概览：各表条数与总条数（进页面时刷新） */
 const overview = ref<{ rows: { label: string; count: number }[]; total: number } | null>(null)
@@ -722,7 +722,7 @@ onUnmounted(() => {
           </button>
         </div>
         <p class="hint">
-          自动（默认）：安卓上打开视频会自动弹出原生 ExoPlayer 全屏播放（起播快、拖动准、自带进度/倍速），返回后点 ▶ 用网页播放器继续，笔记本 / 分P / 简介 / 字幕都在网页里；选「仅网页播放器」就不自动弹原生页，保留小窗、字幕、页面内切清晰度等全部网页功能。
+          自动（默认）：安卓上把原生 ExoPlayer 嵌进播放区播放——画面用原生硬解（起播快、拖动准、走原生 HTTP 头），控制条 / 字幕 / 笔记 / 分P / 简介仍由网页提供；加载失败会自动回退网页播放器。选「仅网页播放器」就不用原生内核（保留小窗、字幕、页面内切清晰度等全部网页功能）；操作行的「原生播放」按钮仍可全屏打开原生页。
         </p>
       </div>
       <div class="field">

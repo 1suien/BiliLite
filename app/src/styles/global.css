@@ -1228,6 +1228,21 @@ html[data-theme="light"] .player-stage .progress .track i {
   background: transparent;
   pointer-events: none;
 }
+/* 0.4.112：嵌入式原生 ExoPlayer —— 原生画面垫在 WebView 下面、正好盖住播放区：
+   播放区必须透明（页面其余地方的底色改由原生容器背景顶替，JS 会把页面 body 背景色传给原生），
+   网页 <video> 隐藏掉，控制条/字幕/续播提示/笔记/分P 仍画在上面。 */
+html.native-video-on,
+html.native-video-on body {
+  background: transparent;
+}
+html.native-video-on .player-wrap,
+html.native-video-on .player-stage {
+  background: transparent;
+  border-color: transparent;
+}
+html.native-video-on .player-stage video {
+  visibility: hidden;
+}
 .player-msg-col {
   display: flex;
   flex-direction: column;

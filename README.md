@@ -588,3 +588,13 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - 限制：原生页只有 返回/播放暂停/拖动/倍速；清晰度、分P、字幕、小窗、笔记都在网页播放器里；原生侧无真机自动化测试，需真机确认自动弹页与返回位置。
 
 - APK：`BiliLite-0.4.111-debug.apk`，7,643,686 B，sha256 `ad49a4dc2b9f64e7ac16e16190cc122049de356f7b0177cc07eee9db735a7077`，versionCode 115 / 0.4.111。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.111-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.111-restore)。详见 [docs/141-原生ExoPlayer默认播放内核.md](docs/141-原生ExoPlayer默认播放内核.md)。
+
+
+## 嵌入式原生 ExoPlayer（0.4.112）
+
+- 按用户反馈「不行跟他的不一样」，把 0.4.111 的「自动跳全屏原生页」改成**页面内嵌原生 ExoPlayer**：安卓上 `PlayerView`（TextureView）垫在网页播放区下面、WebView 播放区透明露出原生画面；网页的播放/暂停/进度条/倍速/清晰度/分P/全屏/小窗/字幕/笔记/简介/续播提示全部保留，通过桥接驱动原生 ExoPlayer。
+- 滚动/窗口变化时按 `getBoundingClientRect()` 实时同步原生画面矩形；原生启动失败或所有线路报错 → toast「原生播放失败，改用网页播放：原因」+ 从当前进度回落网页 MSE 播放器。
+- 设置 → 播放 → **播放内核**：`自动（原生优先）`（默认）/ `仅网页播放器`；操作行「原生播放」按钮仍可手动打开全屏原生页（0.4.111 的 `PlayerActivity`，带备份线路 fallback）。
+- 限制：真机需确认透明叠层与位置同步（无真机只能编译 + mock 验证）；原生模式「卡顿自动降档」不生效，可用清晰度 chip 手动切；原生模式网页字幕层不显示。
+- 验证：`check-embedded112.mjs` 27/27；回归 check-play99 8/8、check-resume107 17/17、check-learn108 23/23、check-learn109 21/21、check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-countup 35/35、check-sidepomo 19/19、check-update 17/17、check-login98 15/15、check-noach 13/13、check-backup 55/55。
+- APK：`BiliLite-0.4.112-debug.apk`，7,653,084 B，sha256 `f762bab0f55b98136a4f344fcb085629b248da674350ae5ac0f34250e42c6322`，versionCode 116 / 0.4.112。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.112-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.112-restore)。详见 [docs/142-嵌入式原生ExoPlayer.md](docs/142-嵌入式原生ExoPlayer.md)。
