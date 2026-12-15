@@ -1,12 +1,12 @@
 {
-  "versionCode": 110,
-  "versionName": "0.4.106",
-  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.106-restore/BiliLite-0.4.106-debug.apk",
-  "sha256": "e81c8ec2ef38b090616662a377e3ed3f10372fac34313f5b5ddb57695a1e60d2",
-  "size": 7641184,
-  "publishedAt": "2026-12-15T06:34:06+08:00",
+  "versionCode": 111,
+  "versionName": "0.4.107",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.107-restore/BiliLite-0.4.107-debug.apk",
+  "sha256": "2403e86a469041c8487a8b61aca5e33101a632bf9f5d0baf254ca3f2d2c0348e",
+  "size": 7642478,
+  "publishedAt": "2026-12-15T07:17:34+08:00",
   "notes": [
-    "修复导出备份卡住：全链路超时 + 失败提示带阶段",
-    "设置 → 数据：导出不再一直转圈；失败会显示「导出失败（阶段）：原因」"
+    "退出续播 + 学习页「继续学习」横排：看到哪，下次打开就接着播",
+    "设置 → 播放：可关掉「退出播放页缩成小圆」"
   ]
 }

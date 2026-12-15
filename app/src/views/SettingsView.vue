@@ -65,7 +65,7 @@ const conf = computed(() => settings.settings)
 const busy = ref(false)
 
 /** 本机构建版本兜底（真实版本号以桥上报为准，见 dataVersion） */
-const DATA_VERSION = '0.4.106'
+const DATA_VERSION = '0.4.107'
 
 /** 数据概览：各表条数与总条数（进页面时刷新） */
 const overview = ref<{ rows: { label: string; count: number }[]; total: number } | null>(null)
@@ -550,6 +550,7 @@ function resetSettings() {
       hideDanmakuArea: true,
       autoMark: true,
       autoCheckin: true,
+      exitMini: true,
     })
     ui.ok('已恢复默认设置')
   })
@@ -684,6 +685,20 @@ onUnmounted(() => {
         <button class="chip" :class="{ on: conf.autoNext }" @click="settings.patch({ autoNext: !conf.autoNext })">
           {{ conf.autoNext ? '已开启' : '已关闭' }}
         </button>
+      </div>
+      <div class="field">
+        <label>退出播放页缩成小圆</label>
+        <button
+          class="chip"
+          data-exit-mini
+          :class="{ on: conf.exitMini !== false }"
+          @click="settings.patch({ exitMini: conf.exitMini === false })"
+        >
+          {{ conf.exitMini === false ? '已关闭' : '已开启' }}
+        </button>
+        <p class="hint">
+          开启：离开播放页时视频缩成右下角小圆并暂停，点小圆回来继续看；关闭：直接退出播放页（进度照常保存，下次打开从上次位置续播）。
+        </p>
       </div>
       <div class="field">
         <label>快进 / 快退步长</label>

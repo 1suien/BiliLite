@@ -548,3 +548,11 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - 修法：新增 `app/src/utils/withTimeout.ts`；导出全链路加超时（写下载目录 8s / 原生 `savePublic` 6s / 写文件 5s / 回退路径 9s）；**`Share` 面板不再阻塞导出**（打开后最多等 1.5s 判断是否立刻失败即返回路径）；失败/超时弹**红色「导出失败（阶段）：原因」**（阶段：打包数据 / 写入「下载/BiliLite」 / 写入备份文件），按钮一定恢复可点；顺手修正「备份位置」旧文案（导出才写下载目录，立即备份只存本机）。
 - 验收：`tools/build/test-timeout.mjs` 8/8；`tools/browser/check-backup.mjs` **55/55**（新增 5 条失败/超时断言）；回归 check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-countup 37/37、check-sidepomo 23/23、check-update 17/17、check-play99 8/8、check-login98 15/15、check-noach 13/13。
 - APK：`BiliLite-0.4.106-debug.apk`，7,641,184 B，sha256 `e81c8ec2ef38b090616662a377e3ed3f10372fac34313f5b5ddb57695a1e60d2`，versionCode 110 / 0.4.106。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.106-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.106-restore)。详见 [docs/136-修复无法导出备份.md](docs/136-修复无法导出备份.md)。
+
+## 退出续播 + 继续学习横排 + 小窗开关（0.4.107）
+
+- 用户 12/15 发来别的软件的录屏（看视频退出后再进去能接着上次进度播、首页有「继续学习」横排、历史记录显示「看到 2:45」）说「借鉴方案」。确认三项后做了：**每次离开播放页/切后台/关页都立即落库**；**再次打开自动跳到上次位置**并在播放器左上角提示「已从上次看到 m:ss 继续播放」+「从头播放」按钮（8 秒自动消失）；**学习页顶部「继续学习」横排**显示最近 6 条未看完的视频（封面、百分比、标题、「看到 m:ss / 总时长」、进度条），点一下接着看；**设置 → 播放新增「退出播放页缩成小圆」开关**（默认开＝原 0.4.8 行为；关掉后离开播放页直接退出，进度照样保存并续播）。
+- 没做的：录屏里那个独立的「历史记录」页（多选/清空）；本地视频（`/local/:id`）的续播逻辑没改。
+- 验收：新脚本 `tools/browser/check-resume107.mjs` **17/17**；回归 check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-countup 37/37、check-sidepomo 23/23、check-update 17/17、check-play99 8/8、check-login98 15/15、check-noach 13/13、check-backup 55/55。（旧 `check-automini.mjs` / `check-resume.mjs` 因 0.4.77 小窗改版与视频页分P选择器改版已过期，不在回归内。）
+- APK：`BiliLite-0.4.107-debug.apk`，7,642,478 B，sha256 `2403e86a469041c8487a8b61aca5e33101a632bf9f5d0baf254ca3f2d2c0348e`，versionCode 111 / 0.4.107。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.107-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.107-restore)。详见 [docs/137-退出续播与继续学习.md](docs/137-退出续播与继续学习.md)。
+

@@ -90,6 +90,7 @@ export function withAlpha(color: any, alpha: number): string {
 /** 与原生侧一致的默认设置 */
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'dark',
+  splashMode: 'every',
   accent: 'mono',
   defaultQuality: 80,
   autoNext: true,
@@ -99,6 +100,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hideDanmakuArea: true,
   autoMark: true,
   autoCheckin: true,
+  exitMini: true,
   playbackRate: 1,
   danmakuOn: true,
   danmakuOpacity: 0.9,

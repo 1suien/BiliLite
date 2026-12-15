@@ -309,6 +309,8 @@ export interface Settings {
   hideDanmakuArea: boolean
   autoMark: boolean
   autoCheckin: boolean
+  /** 退出播放页时缩成右下角小圆并暂停（本机 0.4.107，默认开启；关闭则直接退出） */
+  exitMini?: boolean
   playbackRate: number
   danmakuOn: boolean
   danmakuOpacity: number

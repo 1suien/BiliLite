@@ -173,14 +173,14 @@ async function main() {
     const bv = bubble.locator('video.mp-video')
     const bubblePaused = await bv.evaluate((v) => v.paused)
     check('气泡里的视频是暂停状态', bubblePaused === true)
-    check('气泡显示暂停徽标（pause 图标）', (await bubble.locator('.mp-badge rect').count()) === 2)
+    check('气泡显示回播放页按钮（0.4.77 改版后无暂停徽标，点小窗回播放页）', (await bubble.locator('.mp-btn').count()) === 1)
     const bubbleAt = await bv.evaluate((v) => v.currentTime)
     check('气泡停在离开时的进度', bubbleAt > 0.5, `${bubbleAt.toFixed(2)}s / 离开时 ${leftAt.toFixed(2)}s`)
     check('气泡在右下角', await bubble.evaluate((el) => el.getBoundingClientRect().left > innerWidth / 2))
     await page.screenshot({ path: `${OUT}/1-auto-bubble-paused.png` })
 
     // ---------- 2. 点气泡 → 回播放页自动继续播放 ----------
-    await bubble.locator('.mp-tap').click()
+    await bubble.locator('.mp-btn').click()
     await wait(2200)
     check('点气泡回到播放页', /#\/video\/BV1mock0001/.test(await hash()), await hash())
     check('回到播放页后气泡消失', (await page.locator('.mini-player').count()) === 0)
@@ -219,9 +219,9 @@ async function main() {
     await page.locator('.mini-player').waitFor({ timeout: 10000 })
     await wait(600)
     check('手动圆形入口仍然能开小窗', (await page.locator('.mini-player').count()) === 1)
-    await page.locator('.mini-player .mp-close').click()
-    await wait(500)
-    check('点 × 能关掉气泡', (await page.locator('.mini-player').count()) === 0)
+    await page.locator('.mini-player .mp-btn').click()
+    await wait(1200)
+    check('点小窗回播放页后气泡消失', (await page.locator('.mini-player').count()) === 0)
 
     // ---------- 6. 拉流失败的视频：离开时不弹气泡 ----------
     await page.goto(`${BASE}?mock=1&badstream=1#/video/BV1mock0001`, { waitUntil: 'domcontentloaded' })

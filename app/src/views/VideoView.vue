@@ -59,6 +59,15 @@ let openedBvid = ''
  */
 let resumeOverride = 0
 
+/**
+ * 本机定制 0.4.107：打开视频时如果是接着上次进度播的，在画面上给一条
+ * 「已从上次看到 2:45 继续播放」提示 + 「从头播放」按钮（8 秒后自动消失）。
+ */
+const resumeTipAt = ref(0)
+let resumeTipTimer: any = null
+/** 本页实例只提示一次（切清晰度/重试/换 P 不再打扰） */
+let resumeTipShown = false
+
 /** 视频正在小窗里播（本页这时只显示占位，不重复拉流） */
 const miniHere = computed(() => mini.open && mini.bvid === bvid.value)
 const bvid = computed(() => String(route.params.bvid || ''))
@@ -1311,6 +1320,11 @@ async function loadPlayurl(manual?: any) {
 
   const start = startTime()
   if (start > 0) status.value = `从 ${formatClock(start)} 继续播放`
+  // 0.4.107：首次打开且从上次位置续播 → 给提示 + 「从头播放」（切清晰度/重试/换 P 不再提示）
+  if (!manual && !resumeTipShown && start > 1.5) {
+    resumeTipShown = true
+    showResumeTip(start)
+  }
   try {
     await player.load(playurl.value, {
       startTime: start,
@@ -1352,6 +1366,7 @@ async function loadPlayurl(manual?: any) {
 
 /** 销毁播放器并清理状态 */
 function destroyPlayer() {
+  dismissResumeTip()
   player && (player.destroy(), (player = null))
   directMode.value = false
   if (videoEl.value) {
@@ -1406,10 +1421,16 @@ function fromMini() {
   nextTick(() => loadPlayurl())
 }
 
-/** 页面正在卸载（刷新/关闭窗口）：这种「离开」不该弹小窗 */
+/** 页面正在卸载（刷新/关闭窗口）：这种「离开」不该弹小窗，先把进度落一次库 */
 let unloadingPage = false
 function onPageUnload() {
   unloadingPage = true
+  saveProgressNow()
+}
+
+/** 切到后台（锁屏/切 App）：也补一次进度，回来还能接着看（0.4.107） */
+function onVisibilityChange() {
+  if (document.visibilityState === 'hidden') saveProgressNow()
 }
 
 /**
@@ -1421,6 +1442,8 @@ function onPageUnload() {
  */
 function autoMiniOnLeave() {
   if (unloadingPage) return
+  // 本机 0.4.107：设置 → 播放 → 「退出播放页缩成小圆」关掉时，直接退出（进度已由 flushProgress 落库）
+  if (settings.settings.exitMini === false) return
   if (mini.open) return
   if (!player || !detail.value || errorText.value) return
   if (router.currentRoute.value.name === 'video') return
@@ -1519,13 +1542,14 @@ function stopTimers() {
   }
 }
 
-/** 切分P / 离开页面前落一次库 */
-function flushProgress() {
+/** 立刻把当前播放位置写库（不停止计时器）：切后台/关页/隐藏时用（0.4.107） */
+function saveProgressNow() {
   const el = videoEl.value
   if (!player || !el) return
   const at = el.currentTime || 0
   const total = duration.value || 0
   if (at > 0) {
+    lastSavedAt = at
     learn
       .save({
         ...(progressData() as any),
@@ -1535,7 +1559,49 @@ function flushProgress() {
       })
       .catch(() => {})
   }
+}
+
+/** 切分P / 离开页面前落一次库 */
+function flushProgress() {
+  saveProgressNow()
   stopTimers()
+}
+
+/** 关掉「已从上次看到…」提示 */
+function dismissResumeTip() {
+  resumeTipAt.value = 0
+  if (resumeTipTimer) {
+    clearTimeout(resumeTipTimer)
+    resumeTipTimer = null
+  }
+}
+
+/** 显示「已从上次看到 mm:ss 继续播放」提示（0.4.107） */
+function showResumeTip(at: number) {
+  if (!(at > 1.5)) return
+  resumeTipAt.value = Math.floor(at)
+  if (resumeTipTimer) clearTimeout(resumeTipTimer)
+  resumeTipTimer = window.setTimeout(() => {
+    resumeTipTimer = null
+    resumeTipAt.value = 0
+  }, 8000)
+}
+
+/** 点「从头播放」：跳回 0 秒并关掉提示 */
+function restartFromTop() {
+  dismissResumeTip()
+  lastSavedAt = -1
+  try {
+    player && player.seek(0)
+  } catch {}
+  const el = videoEl.value
+  if (el) {
+    try {
+      el.currentTime = 0
+    } catch {}
+  }
+  current.value = 0
+  ui.toast('已从头开始播放')
 }
 
 /** 更新已缓冲百分比 */
@@ -1720,8 +1786,8 @@ const STAGE_SEEK_SPAN = 120
 
 function onStagePointerDown(e: PointerEvent) {
   const target = e.target as HTMLElement | null
-  // 控制条/按钮区域不接管，避免抢进度条拖动和按钮点击
-  if (target && target.closest && target.closest('.stage-ui')) return
+  // 控制条/按钮区域不接管，避免抢进度条拖动和按钮点击（0.4.107：续播提示条里的「从头播放」也一样）
+  if (target && target.closest && target.closest('.stage-ui, .resume-tip')) return
   if (e.pointerType === 'mouse' && e.button !== 0) return
   stageGesture = {
     id: e.pointerId,
@@ -2045,6 +2111,8 @@ onMounted(async () => {
   window.addEventListener('pointerdown', onGlobalPointerDown, true)
   window.addEventListener('bili:files-dropped', onFilesDropped as any)
   window.addEventListener('beforeunload', onPageUnload)
+  window.addEventListener('pagehide', onPageUnload)
+  document.addEventListener('visibilitychange', onVisibilityChange)
 })
 
 onBeforeUnmount(() => {
@@ -2052,7 +2120,10 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointerdown', onGlobalPointerDown, true)
   window.removeEventListener('bili:files-dropped', onFilesDropped as any)
   window.removeEventListener('beforeunload', onPageUnload)
+  window.removeEventListener('pagehide', onPageUnload)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
   if (hideTimer) clearTimeout(hideTimer)
+  dismissResumeTip()
   flushProgress()
   autoMiniOnLeave()
   destroyPlayer()
@@ -2078,6 +2149,12 @@ onBeforeUnmount(() => {
           @pointercancel="onStagePointerCancel"
         >
           <video ref="videoEl" playsinline preload="auto" @click="onVideoClick" />
+
+          <!-- 本机 0.4.107：自动续播提示（8 秒后消失，可点「从头播放」） -->
+          <div v-if="resumeTipAt > 0" class="resume-tip" data-resume-tip>
+            <span>已从上次看到 {{ formatClock(resumeTipAt) }} 继续播放</span>
+            <button class="btn sm" data-resume-restart @click.stop="restartFromTop">从头播放</button>
+          </div>
 
           <!-- 横滑/双击时的目标时间浮层 -->
           <div v-if="seekHint" class="seek-hint">

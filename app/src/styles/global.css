@@ -1512,6 +1512,39 @@ body.has-reminder .page-float {
   opacity: 0.82;
 }
 
+/* ---------- 自动续播提示（本机 0.4.107） ---------- */
+.resume-tip {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.68);
+  color: #f2f2f5;
+  font-size: 12.5px;
+  line-height: 1.3;
+  backdrop-filter: blur(6px);
+  max-width: calc(100% - 20px);
+}
+.resume-tip span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.resume-tip .btn.sm {
+  flex: none;
+  min-height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+  background: #ffffff1f;
+  border-color: #ffffff30;
+  color: #fff;
+}
+
 /* ---------- 评论区（0.4.36） ---------- */
 .cmt-head {
   display: flex;

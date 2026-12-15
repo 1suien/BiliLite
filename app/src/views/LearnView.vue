@@ -30,6 +30,10 @@ const tab = ref<'recent' | 'shelf'>('recent')
 const ready = ref(false)
 
 const recent = computed(() => learn.listByVideo.slice(0, 40))
+/** 本机 0.4.107：学习页顶部「继续学习」横排（看到一半、没看完的视频，最近 6 个） */
+const continueList = computed(() =>
+  learn.listByVideo.filter((p) => !p.completed && (p.seconds || 0) > 3).slice(0, 6),
+)
 const shelf = computed(() => learn.shelf)
 /** 观看进度 0~1 */
 function progressOf(p: ProgressRecord) {
@@ -65,6 +69,36 @@ onMounted(async () => {
 
 <template>
   <div>
+    <!-- 本机 0.4.107：继续学习横排（借鉴别人的软件：退出后下次点一下就能接着看） -->
+    <section v-if="ready && continueList.length" class="continue-sec" data-continue-row>
+      <div class="continue-head">
+        <h2>继续学习</h2>
+        <span class="muted">看到一半的视频，点一下接着上次的进度看</span>
+      </div>
+      <div class="continue-scroll">
+        <button
+          v-for="p in continueList"
+          :key="p.key"
+          class="continue-card"
+          data-continue-card
+          :title="`继续播放：${p.title || p.bvid}`"
+          @click="openVideo(p)"
+        >
+          <div class="continue-thumb">
+            <BiliImage :src="p.cover" :alt="p.title || p.bvid" />
+            <span class="continue-badge">{{ Math.round(progressOf(p) * 100) }}%</span>
+          </div>
+          <div class="continue-info">
+            <div class="continue-title clamp-1">{{ p.title || p.bvid }}</div>
+            <div class="continue-time" data-continue-time>
+              看到 {{ formatClock(Math.floor(p.seconds || 0)) }} / {{ formatClock(p.duration || 0) }}
+            </div>
+            <div class="progress thin"><i :style="{ width: (progressOf(p) * 100).toFixed(1) + '%' }" /></div>
+          </div>
+        </button>
+      </div>
+    </section>
+
     <FocusPanel />
 
     <div class="learn-lower">
@@ -174,5 +208,83 @@ onMounted(async () => {
 .learn-side :deep(.rec-scroll) { overflow: auto; }
 @media (max-width: 900px) {
   .learn-lower { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- 继续学习横排（本机 0.4.107） ---------- */
+.continue-sec {
+  margin-bottom: 16px;
+}
+.continue-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.continue-head h2 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+}
+.continue-head .muted {
+  font-size: 12px;
+}
+.continue-scroll {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.continue-card {
+  flex: none;
+  width: 208px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  text-align: left;
+  color: var(--t1);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.continue-card:hover {
+  border-color: var(--brand-line);
+  background: var(--card-hover);
+}
+.continue-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--soft);
+}
+.continue-badge {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #000000a6;
+  color: #fff;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.continue-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.continue-title {
+  font-size: 13px;
+  font-weight: 500;
+}
+.continue-time {
+  font-size: 11.5px;
+  color: var(--t2);
+  font-variant-numeric: tabular-nums;
 }
 </style>
