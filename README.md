@@ -606,3 +606,11 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - 0.4.113 把底色改成读主题变量 `--bg`（深色 `#0a0a0b` / 浅色 `#f6f6f7`），并在加 `native-video-on` 之前就量好传给适配器；`pageBg()` 也忽略 alpha=0 的透明结果。
 - 验证：`check-embedded112.mjs` 30/30（新增深色/浅色底色断言）；回归 check-play99 8/8、check-resume107 17/17、check-learn108 23/23、check-learn109 21/21、check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-countup 35/35、check-sidepomo 19/19、check-update 17/17、check-login98 15/15、check-noach 13/13、check-backup 55/55。
 - APK：`BiliLite-0.4.113-debug.apk`，7,653,185 B，sha256 `ad6eba0470c7813337708f1b1c3328eeb8a48ee4ce47aafaa915b47770b2ca5f`，versionCode 117 / 0.4.113。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.113-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.113-restore)。详见 [docs/143-修复嵌入式播放背景变黑.md](docs/143-修复嵌入式播放背景变黑.md)。
+
+
+## 删除界面提示文字（0.4.114）
+
+- 按用户红圈删除两处提示：学习页「继续学习」标题后的说明文字（「看到一半的视频…右上角可以删除这条观看记录」）、左侧栏番茄钟展开面板底部的小字（「番茄钟 1~180 分钟…」）。
+- 功能不变：继续学习卡片右上角垃圾桶仍可删除观看记录；侧栏番茄钟的时长范围（1~180）、正计时、计时中禁用切换等照旧。
+- 验证：15 个脚本回归全过（check-learn108 23/23、check-learn109 21/21、check-embedded112 30/30、check-countup 35/35、check-sidepomo 19/19、check-play99 8/8、check-resume107 17/17、check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-update 17/17、check-login98 15/15、check-noach 13/13、check-backup 55/55）；包内 grep 已无这两段文字。
+- APK：`BiliLite-0.4.114-debug.apk`，7,653,039 B，sha256 `7b39996fd0d9d58ebcf1a22ac9c6e4c9aeb499d7da897aba70751e1237a49520`，versionCode 118 / 0.4.114。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.114-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.114-restore)。详见 [docs/144-删除界面提示文字.md](docs/144-删除界面提示文字.md)。

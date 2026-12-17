@@ -1,12 +1,12 @@
 {
-  "versionCode": 117,
-  "versionName": "0.4.113",
-  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.113-restore/BiliLite-0.4.113-debug.apk",
-  "sha256": "ad6eba0470c7813337708f1b1c3328eeb8a48ee4ce47aafaa915b47770b2ca5f",
-  "size": 7653185,
-  "publishedAt": "2026-12-15T11:37:53+08:00",
+  "versionCode": 118,
+  "versionName": "0.4.114",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.114-restore/BiliLite-0.4.114-debug.apk",
+  "sha256": "7b39996fd0d9d58ebcf1a22ac9c6e4c9aeb499d7da897aba70751e1237a49520",
+  "size": 7653039,
+  "publishedAt": "2026-12-17T12:58:06+08:00",
   "notes": [
-    "修复嵌入式原生播放「背景是黑的」：页面底色改成跟随主题（深色 #0a0a0b / 浅色 #f6f6f7）",
-    "设置 → 播放 → 播放内核：自动（原生优先）/ 仅网页播放器"
+    "删掉两处提示文字：学习页「继续学习」标题后的说明、左侧栏番茄钟展开面板底部小字",
+    "功能不变：继续学习卡片右上角垃圾桶仍可删记录"
   ]
 }

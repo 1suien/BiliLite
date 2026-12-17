@@ -272,9 +272,6 @@ onMounted(() => {
           <Icon name="expand" :size="12" /> 全屏
         </button>
       </div>
-      <div class="sp-hint">
-        番茄钟 1~180 分钟；正计时从 0 往上走，手动结束记一条已完成。计时中不能切模式/改时长/换目标。
-      </div>
     </div>
   </div>
 </template>
@@ -518,10 +515,5 @@ onMounted(() => {
   padding: 0 6px;
   gap: 4px;
   font-size: 11px;
-}
-.sp-hint {
-  font-size: 10px;
-  line-height: 1.45;
-  color: var(--t3);
 }
 </style>

@@ -70,7 +70,6 @@ onMounted(async () => {
     <section v-if="ready && continueList.length" class="continue-sec" data-continue-row>
       <div class="continue-head">
         <h2>继续学习</h2>
-        <span class="muted">看到一半的视频，点一下接着上次的进度看；右上角可以删除这条观看记录</span>
       </div>
       <div class="continue-scroll">
         <div
@@ -176,9 +175,6 @@ onMounted(async () => {
   font-size: 15px;
   font-weight: 600;
   margin: 0;
-}
-.continue-head .muted {
-  font-size: 12px;
 }
 .continue-scroll {
   display: flex;
