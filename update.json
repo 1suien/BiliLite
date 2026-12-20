@@ -1,12 +1,12 @@
 {
-  "versionCode": 118,
-  "versionName": "0.4.114",
-  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.114-restore/BiliLite-0.4.114-debug.apk",
-  "sha256": "7b39996fd0d9d58ebcf1a22ac9c6e4c9aeb499d7da897aba70751e1237a49520",
-  "size": 7653039,
-  "publishedAt": "2026-12-17T12:58:06+08:00",
+  "versionCode": 119,
+  "versionName": "0.4.115",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.115-restore/BiliLite-0.4.115-debug.apk",
+  "sha256": "ddae167eb9dabf38f0d8afb28c2ca8fc58846adc54aa60cef5ab21e5f7b6feaf",
+  "size": 8175276,
+  "publishedAt": "2026-12-20T03:14:44+08:00",
   "notes": [
-    "删掉两处提示文字：学习页「继续学习」标题后的说明、左侧栏番茄钟展开面板底部小字",
-    "功能不变：继续学习卡片右上角垃圾桶仍可删记录"
+    "删掉视频页评论区；名句扩充到 5000 句（原 111 句保留，新增来自公开数据集、中文机器翻译）",
+    "设置/数据不变；名句今天可能与之前不同；收藏保留"
   ]
 }

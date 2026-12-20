@@ -614,3 +614,13 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - 功能不变：继续学习卡片右上角垃圾桶仍可删除观看记录；侧栏番茄钟的时长范围（1~180）、正计时、计时中禁用切换等照旧。
 - 验证：15 个脚本回归全过（check-learn108 23/23、check-learn109 21/21、check-embedded112 30/30、check-countup 35/35、check-sidepomo 19/19、check-play99 8/8、check-resume107 17/17、check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-update 17/17、check-login98 15/15、check-noach 13/13、check-backup 55/55）；包内 grep 已无这两段文字。
 - APK：`BiliLite-0.4.114-debug.apk`，7,653,039 B，sha256 `7b39996fd0d9d58ebcf1a22ac9c6e4c9aeb499d7da897aba70751e1237a49520`，versionCode 118 / 0.4.114。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.114-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.114-restore)。详见 [docs/144-删除界面提示文字.md](docs/144-删除界面提示文字.md)。
+
+## 删除视频页评论区 + 名句扩到 5000 句（0.4.115）
+
+用户原话「删除评论，名句总数量增多，方案」→ 确认「1，名句5000句」：
+
+- **视频页评论区彻底删除**：tab 只剩 简介 / 笔记（N）/ 相关推荐；前端状态、`/x/v2/reply/wbi/main` 等接口、mock、类型、`.cmt*` 样式、桥接方法全部移除；弹幕（`comment.bilibili.com`）保留。见 [docs/145-删除评论区.md](docs/145-删除评论区.md)。
+- **名句 111 → 5000 句**：原有 111 句英文与 id 原样保留（收藏不受影响）；新增 4889 句来自公开数据集 `m-ric/english_historical_quotes`（MIT），清洗去重后按作者分散选取；中文与作者译名为机器翻译；今日那句可能随排序变化。生成脚本 `tools/build/build-quotes.py`，数据在 `app/src/data/quotes-extra.ts`。见 [docs/146-名句扩充到5000句.md](docs/146-名句扩充到5000句.md)。
+- 验证：check-nocomment 14/14、check-quote 19/19（重写）、test-quotes 19/19，另 15 个回归脚本全过；包内版本串只有 0.4.115、视频页无评论代码、名句 chunk 1,140,330 B。
+- APK：`BiliLite-0.4.115-debug.apk`，8,175,276 B，sha256 `ddae167eb9dabf38f0d8afb28c2ca8fc58846adc54aa60cef5ab21e5f7b6feaf`，versionCode 119 / 0.4.115（两次 clean 构建同 sha）。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.115-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.115-restore)。
+- 限制：新增中文为机器翻译；没有「全部」浏览列表；评论区不可恢复。
