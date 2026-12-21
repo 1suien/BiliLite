@@ -624,3 +624,12 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - 验证：check-nocomment 14/14、check-quote 19/19（重写）、test-quotes 19/19，另 15 个回归脚本全过；包内版本串只有 0.4.115、视频页无评论代码、名句 chunk 1,140,330 B。
 - APK：`BiliLite-0.4.115-debug.apk`，8,175,276 B，sha256 `ddae167eb9dabf38f0d8afb28c2ca8fc58846adc54aa60cef5ab21e5f7b6feaf`，versionCode 119 / 0.4.115（两次 clean 构建同 sha）。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.115-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.115-restore)。
 - 限制：新增中文为机器翻译；没有「全部」浏览列表；评论区不可恢复。
+
+## 修复「继续学习」记录消失（0.4.116）
+
+用户反馈「继续学习有时没有删除突然有的记录消失」：
+
+- **原因**：原先「继续学习」按视频去重（同一 bvid 只留 `updatedAt` 最新的那条观看记录）；手滑点开同视频另一个只看了 1 秒的分P 后，有进度的老分P 就被新分P 顶掉、再被「≤3 秒不显示」过滤掉 → 整条视频消失。另外 `.slice(0, 6)` 只显示 6 条，更多记录会被截掉。
+- **0.4.116**：改为按**观看记录**显示（`learn.list.filter((p) => !p.completed && (p.seconds || 0) > 3)`，同一视频多个有进度的分P各一张卡）；去掉 6 条上限（横排可左右滑）；`VideoView.loadAll()` 只在已有观看记录时刷新元数据，不为刚点开的分P 新建 0 秒记录。已看完与 ≤3 秒的记录仍不显示（原设计）。见 [docs/147-修复继续学习记录消失.md](docs/147-修复继续学习记录消失.md)。
+- **验证**：新建 `check-continue` 20/20；回归 check-learn108 23/23、check-learn109 21/21、check-play99 8/8、check-resume107 17/17、check-embedded112 30/30、check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-countup 35/35、check-sidepomo 19/19、check-update 17/17、check-login98 15/15、check-noach 13/13、check-backup 55/55、check-quote 19/19、check-nocomment 14/14、test-quotes 19/19；包内版本串只有 0.4.116。
+- **APK**：`BiliLite-0.4.116-debug.apk`，8,175,296 B，sha256 `790504921e7215a4d013514b58b1419042b89f00338e19c126843f0777b56486`，versionCode 120 / 0.4.116。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.116-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.116-restore)。

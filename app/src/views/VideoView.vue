@@ -1076,7 +1076,11 @@ async function loadAll() {
   loadRelated()
   loadNotes()
   await loadPlayurl()
-  if (detail.value && detail.value.bvid) learn.save(progressData() as any).catch(() => {})
+  // 本机 0.4.116：只有已经有这条观看记录时才刷新元数据（标题/封皮/时长）；
+  // 刚点开、还没真正播过的分P不新建 0 秒记录，也不再无脑把它的 updatedAt 刷成最新
+  if (detail.value && detail.value.bvid && learn.get(openedBvid || bvid.value, cid.value)) {
+    learn.save(progressData() as any).catch(() => {})
+  }
 }
 
 /** 相关推荐 */

@@ -325,7 +325,7 @@ async function getAppVersion(): Promise<string> {
   } catch {
     cachedVersion = ''
   }
-  return cachedVersion || '0.4.115'
+  return cachedVersion || '0.4.116'
 }
 
 // ---------------------------------------------------------------------------

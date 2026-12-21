@@ -28,9 +28,15 @@ const pomo = usePomodoroStore()
 /** 本地数据读完之前先显示 loading */
 const ready = ref(false)
 
-/** 本机 0.4.107：学习页顶部「继续学习」横排（看到一半、没看完的视频，最近 6 个） */
+/**
+ * 本机 0.4.107：学习页顶部「继续学习」横排（看到一半、没看完的视频）
+ * 本机 0.4.116：不再按 bvid 去重只留「最近打开的那条」，也不再只显示前 6 条——
+ *   以前打开同一视频的另一个分P（只看了几秒 / 已看完）会把原来看到一半的分P从列表里顶掉，
+ *   看起来就像「没点删除，记录却突然消失了」；超过 6 条时更旧的记录也会被截掉。
+ *   现在：每个有进度（>3 秒）且没看完的观看记录都显示，按最近观看时间倒序；删除只删这一条。
+ */
 const continueList = computed(() =>
-  learn.listByVideo.filter((p) => !p.completed && (p.seconds || 0) > 3).slice(0, 6),
+  learn.list.filter((p) => !p.completed && (p.seconds || 0) > 3),
 )
 /** 观看进度 0~1 */
 function progressOf(p: ProgressRecord) {

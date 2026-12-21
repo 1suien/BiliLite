@@ -1,12 +1,12 @@
 {
-  "versionCode": 119,
-  "versionName": "0.4.115",
-  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.115-restore/BiliLite-0.4.115-debug.apk",
-  "sha256": "ddae167eb9dabf38f0d8afb28c2ca8fc58846adc54aa60cef5ab21e5f7b6feaf",
-  "size": 8175276,
-  "publishedAt": "2026-12-20T03:14:44+08:00",
+  "versionCode": 120,
+  "versionName": "0.4.116",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.116-restore/BiliLite-0.4.116-debug.apk",
+  "sha256": "790504921e7215a4d013514b58b1419042b89f00338e19c126843f0777b56486",
+  "size": 8175296,
+  "publishedAt": "2026-12-21T12:29:28+08:00",
   "notes": [
-    "删掉视频页评论区；名句扩充到 5000 句（原 111 句保留，新增来自公开数据集、中文机器翻译）",
-    "设置/数据不变；名句今天可能与之前不同；收藏保留"
+    "修复「继续学习」记录消失：同一视频打开另一分P不再顶掉原记录；超过 6 条也全部显示",
+    "学习页「继续学习」现在列出所有有进度且没看完的观看记录（按最近观看排序、横排可滑），删除只删选中的那一条"
   ]
 }
