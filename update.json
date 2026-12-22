@@ -1,12 +1,12 @@
 {
-  "versionCode": 120,
-  "versionName": "0.4.116",
-  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.116-restore/BiliLite-0.4.116-debug.apk",
-  "sha256": "790504921e7215a4d013514b58b1419042b89f00338e19c126843f0777b56486",
-  "size": 8175296,
-  "publishedAt": "2026-12-21T12:29:28+08:00",
+  "versionCode": 121,
+  "versionName": "0.4.117",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.117-restore/BiliLite-0.4.117-debug.apk",
+  "sha256": "cc702ca0ed51d331bc61199e0a8acd50ec9329dd03d2aca372fcff9bfe5614b1",
+  "size": 8175435,
+  "publishedAt": "2026-12-22T02:36:14+08:00",
   "notes": [
-    "修复「继续学习」记录消失：同一视频打开另一分P不再顶掉原记录；超过 6 条也全部显示",
-    "学习页「继续学习」现在列出所有有进度且没看完的观看记录（按最近观看排序、横排可滑），删除只删选中的那一条"
+    "继续学习一个合集只保留最近一次有进度的分P（修 0.4.116 同合集多集都显示）；仍不限 6 条",
+    "学习页「继续学习」每个合集只占一张卡=最近看到的那一集；点开 1 秒分P不会顶掉有进度的分P；删除只删当前卡片对应记录"
   ]
 }

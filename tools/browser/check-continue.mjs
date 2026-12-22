@@ -2,6 +2,7 @@
 /**
  * 浏览器验收（本机构建 0.4.116）：学习页「继续学习」不丢记录
  *  - 同一 bvid 的另一个分P只看了 1 秒（seconds<=3）→ 原来看到一半的分P仍显示，不被顶掉
+ *  - 一个合集（同一个 bvid 的多个分P）只保留「最近一次有进度」的那一集（0.4.117）
  *  - 已看完（completed）和只看了 ≤3 秒的记录不显示（原设计）
  *  - 超过 6 条有进度的记录全部显示（横向滚动，不再被 slice(0,6) 截掉）
  *  - 卡片的「看到 mm:ss / mm:ss」正确；点删除只删这一条；取消不删；刷新后仍保持
@@ -76,8 +77,11 @@ async function seedProgress(page) {
       { key: 'BV1mock0003:3001', bvid: 'BV1mock0003', cid: 3001, title: '测试 C 已看完', cover: '', upName: '测试UP', upMid: 1, page: 1, seconds: 900, duration: 1000, completed: true, updatedAt: now - 5000 },
       { key: 'BV1mock0004:4001', bvid: 'BV1mock0004', cid: 4001, title: '测试 D 只看两秒', cover: '', upName: '测试UP', upMid: 1, page: 1, seconds: 2, duration: 100, completed: false, updatedAt: now - 15000 },
       { key: 'BV1mock0005:5001', bvid: 'BV1mock0005', cid: 5001, title: '测试 E 五十秒', cover: '', upName: '测试UP', upMid: 1, page: 1, seconds: 50, duration: 100, completed: false, updatedAt: now - 40000 },
+      // H 合集：同一 bvid 两个分P都有进度 → 只留最近一次（H2）
+      { key: 'BV1mock0013:1301', bvid: 'BV1mock0013', cid: 1301, title: '测试 H1 较早的分P', cover: '', upName: '测试UP', upMid: 1, page: 1, seconds: 120, duration: 1000, completed: false, updatedAt: now - 50000 },
+      { key: 'BV1mock0013:1302', bvid: 'BV1mock0013', cid: 1302, title: '测试 H2 最近看的分P', cover: '', upName: '测试UP', upMid: 1, page: 2, seconds: 60, duration: 1000, completed: false, updatedAt: now - 5000 },
     ]
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 6; i++) {
       rows.push({
         key: `BV1mock00${6 + i}:1`,
         bvid: `BV1mock00${6 + i}`,
@@ -175,13 +179,15 @@ async function main() {
     })
     const titles = info.cards.map((c) => c.title)
     const n = info.cards.length
-    check('全部有进度的记录都显示（10 张）', n === 10, `cards=${n}`)
-    check('同一视频 A1（看到一半）仍在，没被另一分P顶掉', titles.includes('测试 A1 有进度'), titles.join(' | '))
+    // 预期 10 张：H2（H 合集最近一次）、B、A1（A 合集最近一次有进度）、E、G1~G6
+    check('每个合集只显示一张卡、全部显示（10 张）', n === 10, `cards=${n} :: ${titles.join(' | ')}`)
+    check('同一视频 A1（看到一半）仍在，没被另一分P（1 秒）顶掉', titles.includes('测试 A1 有进度'))
     check('同视频只看了 1 秒的分P不显示', !info.body.includes('测试 A2 刚点开一秒'))
+    check('一个合集两个分P都有进度时只保留最近一次（H2 显示、H1 不显示）', titles.includes('测试 H2 最近看的分P') && !info.body.includes('测试 H1 较早的分P'))
     check('已看完的记录不显示', !info.body.includes('测试 C 已看完'))
     check('只看 2 秒的记录不显示', !info.body.includes('测试 D 只看两秒'))
-    check('超过 6 条的老记录也显示（G1~G7）', ['测试 G1 老记录', '测试 G4 老记录', '测试 G7 老记录'].every((t) => titles.includes(t)), titles.slice(6).join(' | '))
-    check('按最近观看倒序：第一张是 B 六秒、第二张是 A1', titles[0] === '测试 B 六秒' && titles[1] === '测试 A1 有进度', titles.slice(0, 3).join(' | '))
+    check('超过 6 条的老记录也显示（G1~G6）', ['测试 G1 老记录', '测试 G4 老记录', '测试 G6 老记录'].every((t) => titles.includes(t)))
+    check('按最近观看倒序：H2 → B → A1', titles[0] === '测试 H2 最近看的分P' && titles[1] === '测试 B 六秒' && titles[2] === '测试 A1 有进度', titles.slice(0, 3).join(' | '))
     const a1 = info.cards.find((c) => c.title === '测试 A1 有进度')
     const b = info.cards.find((c) => c.title === '测试 B 六秒')
     check('A1 时间显示「看到 5:00 / 16:40」', !!a1 && a1.time.includes('5:00') && a1.time.includes('16:40'), a1?.time || '')
@@ -210,8 +216,8 @@ async function main() {
     }))
     const rows = await dbProgress(page)
     check('删除后卡片少一张（9 张）', after.titles.length === 9, `cards=${after.titles.length}`)
-    check('只删了 E 这一条，其余仍在', !after.titles.includes('测试 E 五十秒') && after.titles.includes('测试 A1 有进度') && after.titles.includes('测试 B 六秒'))
-    check('DB progress 剩 12 条（写了 13 条，只删 1 条）', rows.length === 12, `rows=${rows.length}`)
+    check('只删了 E 这一条，其余仍在', !after.titles.includes('测试 E 五十秒') && after.titles.includes('测试 A1 有进度') && after.titles.includes('测试 B 六秒') && after.titles.includes('测试 H2 最近看的分P'))
+    check('DB progress 剩 13 条（写了 14 条，只删 1 条）', rows.length === 13, `rows=${rows.length}`)
     check('删除的是 E 的 key', !rows.some((r) => r.key === 'BV1mock0005:5001') && rows.some((r) => r.key === 'BV1mock0001:1001'))
     const toast = await page.locator('.toast.ok').last().innerText().catch(() => '')
     check('删除后有提示「已删除记录」', /已删除记录/.test(toast), toast)

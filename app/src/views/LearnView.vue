@@ -30,14 +30,25 @@ const ready = ref(false)
 
 /**
  * 本机 0.4.107：学习页顶部「继续学习」横排（看到一半、没看完的视频）
- * 本机 0.4.116：不再按 bvid 去重只留「最近打开的那条」，也不再只显示前 6 条——
- *   以前打开同一视频的另一个分P（只看了几秒 / 已看完）会把原来看到一半的分P从列表里顶掉，
- *   看起来就像「没点删除，记录却突然消失了」；超过 6 条时更旧的记录也会被截掉。
- *   现在：每个有进度（>3 秒）且没看完的观看记录都显示，按最近观看时间倒序；删除只删这一条。
+ * 本机 0.4.116/0.4.117：
+ *   - 0.4.116：不再 `.slice(0, 6)` 截 6 条，所有合集（bvid）都显示，横排可左右滑；
+ *   - 0.4.117：一个合集（同一个 bvid 的多个分P）只保留「最近一次有进度」的那一集——
+ *     先过滤掉已看完（completed）和只看 ≤3 秒的记录，再按 bvid 去重（learn.list 已按最近观看倒序）。
+ *     这样手滑点开同视频另一个只看了几秒的分P 不会把原来有进度的分P顶掉（不会「记录突然消失」），
+ *     也不会把同一合集的多集都摆出来。
  */
-const continueList = computed(() =>
-  learn.list.filter((p) => !p.completed && (p.seconds || 0) > 3),
-)
+const continueList = computed(() => {
+  const seen = new Set<string>()
+  const out: ProgressRecord[] = []
+  for (const p of learn.list) {
+    if (p.completed || (p.seconds || 0) <= 3) continue
+    const key = p.bvid || p.key
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(p)
+  }
+  return out
+})
 /** 观看进度 0~1 */
 function progressOf(p: ProgressRecord) {
   return p.duration ? Math.min(1, p.seconds / p.duration) : 0

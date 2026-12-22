@@ -633,3 +633,12 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - **0.4.116**：改为按**观看记录**显示（`learn.list.filter((p) => !p.completed && (p.seconds || 0) > 3)`，同一视频多个有进度的分P各一张卡）；去掉 6 条上限（横排可左右滑）；`VideoView.loadAll()` 只在已有观看记录时刷新元数据，不为刚点开的分P 新建 0 秒记录。已看完与 ≤3 秒的记录仍不显示（原设计）。见 [docs/147-修复继续学习记录消失.md](docs/147-修复继续学习记录消失.md)。
 - **验证**：新建 `check-continue` 20/20；回归 check-learn108 23/23、check-learn109 21/21、check-play99 8/8、check-resume107 17/17、check-embedded112 30/30、check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-countup 35/35、check-sidepomo 19/19、check-update 17/17、check-login98 15/15、check-noach 13/13、check-backup 55/55、check-quote 19/19、check-nocomment 14/14、test-quotes 19/19；包内版本串只有 0.4.116。
 - **APK**：`BiliLite-0.4.116-debug.apk`，8,175,296 B，sha256 `790504921e7215a4d013514b58b1419042b89f00338e19c126843f0777b56486`，versionCode 120 / 0.4.116。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.116-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.116-restore)。
+
+## 继续学习：一个合集只留最近一次（0.4.117）
+
+用户反馈「继续学习一个合集只记录最近的一次」：
+
+- 0.4.116 把继续学习从「按视频去重」改成「按观看记录显示」后，同一合集（同一个 bvid 的多个分P）看了多集会在横排里出现多张卡（如 P1 第一季、P2 第二季同时出现）。
+- **0.4.117**：改为**先过滤 `completed`/≤3 秒，再按 bvid 去重**——一个合集只保留「最近一次有进度（>3 秒且未看完）的分P」；仍不截 6 条（横排可左右滑）；手滑点开同合集 1 秒/已看完的分P 不会把有进度的那集顶掉。删除只删当前卡片对应的那条观看记录（删完若该合集还有其它有进度分P，卡片自动换成那一条）。详见 [docs/148-继续学习一个合集只留最近一次.md](docs/148-继续学习一个合集只留最近一次.md)。
+- **验证**：`check-continue` 21/21（新增 H 合集两集都有进度 → 只显示 H2）；回归 check-learn108 23/23、check-learn109 21/21、check-play99 8/8、check-resume107 17/17、check-embedded112 30/30、check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-countup 35/35、check-sidepomo 19/19、check-update 17/17、check-login98 15/15、check-noach 13/13、check-backup 55/55、check-quote 19/19、check-nocomment 14/14、test-quotes 19/19；包内版本串只有 0.4.117。
+- **APK**：`BiliLite-0.4.117-debug.apk`，8,175,435 B，sha256 `cc702ca0ed51d331bc61199e0a8acd50ec9329dd03d2aca372fcff9bfe5614b1`，versionCode 121 / 0.4.117。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.117-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.117-restore)。
