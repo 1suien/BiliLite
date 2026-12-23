@@ -19,8 +19,9 @@ import { listLocals, putLocal, removeLocal } from '@/db'
 import { formatClock, relativeTime } from '@/utils/format'
 import type { LocalVideo } from '@/types'
 
-/** 当前构建版本：页面右上角与状态行都会显示，便于从截图确认装的是哪一版 */
-const APP_VERSION = '0.4.27'
+/** 当前构建版本（0.4.118：改成读真实安装包版本，之前写死 0.4.27 会误导排查） */
+const BUILD_VERSION = '0.4.118'
+const APP_VERSION = ref('')
 
 /** 原实现额外用了 pos / thumb / missing 三个字段（types.ts 里没有），此处本地扩展 */
 interface LocalRecord extends LocalVideo {
@@ -270,6 +271,16 @@ async function remove(item: LocalRecord) {
 }
 
 onMounted(() => {
+  // 0.4.118：显示真实版本（安卓取 App.getInfo 的 version，浏览器预览回落构建版本）
+  bili
+    .ping()
+    .then((res: any) => {
+      if (res && res.version) APP_VERSION.value = String(res.version)
+      else if (!APP_VERSION.value) APP_VERSION.value = BUILD_VERSION
+    })
+    .catch(() => {
+      if (!APP_VERSION.value) APP_VERSION.value = BUILD_VERSION
+    })
   load()
   // 原构建里留给自动化的入口（APK 中同样存在，保留）
   ;(window as any).__addLocalFiles = async (paths: string[]) => {
@@ -301,7 +312,7 @@ onMounted(() => {
         </p>
       </div>
       <div class="row" style="flex: none; align-items: center">
-        <span class="dim" style="font-size: 12px; margin-right: 4px" title="当前安装包版本">{{ 'v' + APP_VERSION }}</span>
+        <span class="dim" style="font-size: 12px; margin-right: 4px" title="当前安装包版本" data-local-version>{{ 'v' + (APP_VERSION || '—') }}</span>
         <button class="btn sm" :disabled="busy" @click="importLocal" data-local-import>
           <Icon name="folder" :size="14" /> 本地导入
         </button>
@@ -383,6 +394,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
+
 /* 来源: LocalView-DMFrBuAl.css  scope: data-v-c768b200 */
 .lrow {
   align-items: center;

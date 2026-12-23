@@ -325,7 +325,8 @@ let qrPollCount = 0
 /** 创建 mock 桥对象（不改 window，便于测试/注入） */
 export function createMockBridge(): WbiBridge {
   return {
-    platform: 'mock',
+    // 0.4.118：测试可把平台临时伪装成 android，用来验证「分享导入」的渲染层流程
+    platform: (typeof window !== 'undefined' && (window as any).__mockPlatform) || 'mock',
 
     async ping() {
       await delay(10)
@@ -671,6 +672,9 @@ export function createMockBridge(): WbiBridge {
       },
       async sharedPending() {
         await delay(40)
+        // 0.4.118：测试钩子——返回受控的分享结果（entries/failed/skipped）
+        const hook = typeof window !== 'undefined' ? (window as any).__mockSharedPending : null
+        if (typeof hook === 'function') return hook()
         return { entries: [], count: 0 }
       },
       async probe(paths: string[]) {

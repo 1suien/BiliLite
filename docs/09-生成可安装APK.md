@@ -1,10 +1,27 @@
 # 09 生成可安装 APK（2026-10-25 实测通过）
 
-本工程的源码**已经真正构建出可安装的 debug APK**。当前产物是 0.4.117（2026-12-22 为「继续学习一个合集只留最近一次」第四十五次出包），0.4.116 / 0.4.114 / 0.4.113 / 0.4.112 / 0.4.111 / 0.4.110 / 0.4.109 / 0.4.108 / 0.4.107 / 0.4.106 / 0.4.105 / 0.4.103 / 0.4.100 / 0.4.99 / 0.4.98 / 0.4.97 / 0.4.96 / 0.4.95 / 0.4.94 / 0.4.20 / 0.4.19 / 0.4.18 / 0.4.17 / 0.4.16 / 0.4.15 / 0.4.14 / 0.4.13 / 0.4.12 / 0.4.11 / 0.4.10 / 0.4.9 / 0.4.8 / 0.4.7 / 0.4.6 / 0.4.5 / 0.4.4 / 0.4.3 的历史出包记录保留在下面。
+本工程的源码**已经真正构建出可安装的 debug APK**。当前产物是 0.4.118（2026-12-23 为「修复 WPS 用其他应用打开导入」第四十六次出包），0.4.116 / 0.4.114 / 0.4.113 / 0.4.112 / 0.4.111 / 0.4.110 / 0.4.109 / 0.4.108 / 0.4.107 / 0.4.106 / 0.4.105 / 0.4.103 / 0.4.100 / 0.4.99 / 0.4.98 / 0.4.97 / 0.4.96 / 0.4.95 / 0.4.94 / 0.4.20 / 0.4.19 / 0.4.18 / 0.4.17 / 0.4.16 / 0.4.15 / 0.4.14 / 0.4.13 / 0.4.12 / 0.4.11 / 0.4.10 / 0.4.9 / 0.4.8 / 0.4.7 / 0.4.6 / 0.4.5 / 0.4.4 / 0.4.3 的历史出包记录保留在下面。
+
+> 0.4.118 已发 Release：[v0.4.118-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.118-restore)（资产 `BiliLite-0.4.118-debug.apk`，8,178,476 B，sha256 `29bd4549…`）。
 
 > 0.4.117 已发 Release：[v0.4.117-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.117-restore)（资产 `BiliLite-0.4.117-debug.apk`，8,175,435 B，sha256 `cc702ca0…`）。0.4.116 已发 Release：[v0.4.116-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.116-restore)（资产 `BiliLite-0.4.116-debug.apk`，8,175,296 B，sha256 `79050492…`）。0.4.115 已发 Release：[v0.4.115-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.115-restore)（资产 `BiliLite-0.4.115-debug.apk`，8,175,276 B，sha256 `ddae167e…`）。0.4.114 已发 Release：[v0.4.114-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.114-restore)（资产 `BiliLite-0.4.114-debug.apk`，7,653,039 B，sha256 `7b39996f…`）。0.4.113 已发 Release：[v0.4.113-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.113-restore)（资产 `BiliLite-0.4.113-debug.apk`，7,653,185 B，sha256 `ad6eba04…`）。0.4.112 已发 Release：[v0.4.112-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.112-restore)（资产 `BiliLite-0.4.112-debug.apk`，7,653,084 B，sha256 `f762bab0…`）。0.4.111 已发 Release：[v0.4.111-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.111-restore)（资产 `BiliLite-0.4.111-debug.apk`，7,643,686 B，sha256 `ad49a4dc…`）。0.4.110 已发 Release：[v0.4.110-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.110-restore)（资产 `BiliLite-0.4.110-debug.apk`，7,641,042 B，sha256 `95f4455f…`）。0.4.109 已发 Release：[v0.4.109-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.109-restore)（资产 `BiliLite-0.4.109-debug.apk`，7,640,353 B，sha256 `ca863e6c…`）。0.4.108 已发 Release：[v0.4.108-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.108-restore)（资产 `BiliLite-0.4.108-debug.apk`，7,640,207 B，sha256 `9acfc820…`）。0.4.107 已发 Release：[v0.4.107-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.107-restore)（资产 `BiliLite-0.4.107-debug.apk`，7,642,478 B，sha256 `2403e86a…`）。0.4.94 已发 Release：[v0.4.94-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.94-restore)（资产 `BiliLite-0.4.94-debug.apk`，7,646,577 B，sha256 `9424d84e…`）。0.4.95 也已发 Release：[v0.4.95-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.95-restore)（资产 `BiliLite-0.4.95-debug.apk`，7,634,036 B，sha256 `9308c64c…`）。0.4.99 已发 Release：[v0.4.99-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.99-restore)（资产 `BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f44971…`）。0.4.100 已发 Release：[v0.4.100-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.100-restore)（资产 `BiliLite-0.4.100-debug.apk`，7,625,948 B，sha256 `3166c351…`）。0.4.101 已发 Release：[v0.4.101-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.101-restore)（资产 `BiliLite-0.4.101-debug.apk`，7,627,013 B，sha256 `5ee05335…`）。0.4.102 已发 Release：[v0.4.102-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.102-restore)（资产 `BiliLite-0.4.102-debug.apk`，7,628,462 B，sha256 `0b1c23ba…`）。0.4.103 已发 Release：[v0.4.103-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.103-restore)（资产 `BiliLite-0.4.103-debug.apk`，7,631,545 B，sha256 `2a46e176…`）。0.4.104 已发 Release：[v0.4.104-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.104-restore)（资产 `BiliLite-0.4.104-debug.apk`，7,640,484 B，sha256 `a464f1c8…`）。0.4.105 也已发 Release：[v0.4.105-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.105-restore)（资产 `BiliLite-0.4.105-debug.apk`，7,640,156 B，sha256 `88d7ca71…`）。0.4.106 已发 Release：[v0.4.106-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.106-restore)（资产 `BiliLite-0.4.106-debug.apk`，7,641,184 B，sha256 `e81c8ec2…`）。 0.4.98 已发 Release：[v0.4.97-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.97-restore)（资产 `BiliLite-0.4.97-debug.apk`，7,623,258 B，sha256 `00a575c6…`）。** 0.4.96 目前只在本地出包，还没发 Release。0.4.92 / 0.4.20 / 0.4.19 / 0.4.18 / 0.4.17 / 0.4.16 / 0.4.15 / 0.4.14 / 0.4.13 / 0.4.12 目前只在本地出包，**还没发 GitHub Release**。上一个已发布版本：[v0.4.11-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.11-restore)（资产 `BiliLite-0.4.11-debug.apk`，4,105,236 B，sha256 `36210b14…`）。上一版 [v0.4.10-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.10-restore)（4,105,161 B，sha256 `ff69103d…`）、[v0.4.9-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.9-restore)（4,105,445 B，sha256 `37e15de5…`）、[v0.4.8-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.8-restore)（4,108,755 B，sha256 `bb61006c…`）保留。
 
-## 当前产物：`BiliLite-0.4.117-debug.apk`（本机构建，已发 Release）
+## 当前产物：`BiliLite-0.4.118-debug.apk`（本机构建，已发 Release）
+
+| 项目 | 值 |
+|---|---|
+| 文件 | `BiliLite-0.4.118-debug.apk` |
+| 大小 | 8,178,476 B |
+| sha256 | `29bd4549acaa4eb0c5b9d770b96acaf20fd484ca80747b262a58f5a2e3deb331` |
+| 包名 / 版本 | `com.bililite.app` / versionCode **122** / versionName **0.4.118** |
+| 系统要求 | minSdk 22（Android 5.1+），targetSdk / compileSdk 34 |
+| 签名 | debug（v1 JAR + v2 APK Signature Scheme）；`zipalign -c -p 4` 通过 |
+| 构建 | `clean assembleDebug` 1m29s；二次 clean 44s，**同一 sha256**（可复现） |
+| 下载 | `http://127.0.0.1:3080/dl/BiliLite-0.4.118-debug.apk`（固定名 `.../dl/BiliLite-latest.apk`） |
+
+> 本版：**修复 WPS 网盘「用其他应用打开」选 BiliLite 后没反应**——分享导入改为「先复制再判断」（没扩展名/取不到 mime 的视频也能导入并自动补扩展名）、放宽 intent 识别、小窗/分屏用 `onResume` 再通知一次、失败/跳过都会明确提示；本地页右上角改为显示真实安装版本号（不再写死 v0.4.27）。详见 [149-修复WPS用其他应用打开无法导入.md](149-修复WPS用其他应用打开无法导入.md)。Release：[v0.4.118-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.118-restore)。
+
+## 上一版产物：`BiliLite-0.4.117-debug.apk`（本机构建，已发 Release）
 
 | 项目 | 值 |
 |---|---|
@@ -19,7 +36,7 @@
 
 > 本版：**继续学习一个合集（同一 bvid 的多分P）只保留最近一次有进度的分P**（先过滤已看完/≤3 秒，再按 bvid 去重）；仍不截 6 条；1 秒分P不顶掉有进度的分P。详见 [148-继续学习一个合集只留最近一次.md](148-继续学习一个合集只留最近一次.md)。Release：[v0.4.117-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.117-restore)。
 
-## 上一版产物：`BiliLite-0.4.116-debug.apk`（本机构建，已发 Release）
+## 更早产物：`BiliLite-0.4.116-debug.apk`（本机构建，已发 Release）
 
 | 项目 | 值 |
 |---|---|

@@ -71,7 +71,11 @@ public class LocalMediaPlugin extends Plugin {
 
   /** 分享过来的文件常是 application/octet-stream / 没有 mime，只能按扩展名判断是不是音视频（0.4.18 起） */
   private static final Set<String> MEDIA_EXTS = new HashSet<>(
-    Arrays.asList("mp4", "mkv", "webm", "mov", "m4v", "avi", "flv", "ts", "m3u8", "mp3", "m4a", "aac", "flac", "wav", "ogg", "opus")
+    Arrays.asList(
+      "mp4", "mkv", "webm", "mov", "m4v", "avi", "flv", "ts", "m3u8", "mp3", "m4a", "aac", "flac", "wav", "ogg", "opus",
+      // 0.4.118：再补几个常见的音视频扩展名
+      "3gp", "wmv", "mpg", "mpeg", "m2ts", "m4b", "amr", "ape", "wma"
+    )
   );
 
   /** 系统文件选择器（多选）→ 复制到私有目录 → 返回条目 */
@@ -136,7 +140,16 @@ public class LocalMediaPlugin extends Plugin {
     }
   }
 
-  /** 取「分享 / 用其他应用打开」传进来的文件（取一次就清空） */
+  /**
+   * 取「分享 / 用其他应用打开」传进来的文件（取一次就清空）。
+   *
+   * 0.4.118：WPS 网盘云端文件的「用其他应用打开」实测什么都没发生——原来的流程先按
+   * mime/扩展名过滤再复制，WPS 的 URI 常常取不到 mime、名字又没有扩展名，整条就被静默跳过了；
+   * 复制失败（没给读取权限等）也只放进 failed 而渲染层根本没看。现在改成：
+   *  - 只要不是明显的非媒体扩展名，就**先尝试复制**，复制后按 URI mime → 扩展名 → intent mime → 文件头
+   *    依次判断类型，并**补全扩展名**（没扩展名的视频放不出来）；
+   *  - 失败原因（failed）与跳过的文件（skipped）都回传给渲染层，由页面弹提示，不再静默。
+   */
   @PluginMethod
   public void sharedPending(PluginCall call) {
     Intent intent = MainActivity.takeSharedIntent();
@@ -148,28 +161,226 @@ public class LocalMediaPlugin extends Plugin {
       return;
     }
     try {
-      // 0.4.18：分享入口放宽到任意 mime（WPS 网盘常以 octet-stream 分享），这里按扩展名挑出音视频
+      String intentMime = intent.getType() == null ? "" : intent.getType().toLowerCase(Locale.ROOT);
+      boolean intentIsMedia = intentMime.startsWith("video/") || intentMime.startsWith("audio/");
       List<Uri> all = collectUris(intent);
-      List<Uri> media = new ArrayList<>();
-      JSArray skipped = new JSArray();
+      List<Uri> unique = new ArrayList<>();
       for (Uri uri : all) {
-        if (isMediaUri(uri)) media.add(uri);
-        else skipped.put(String.valueOf(queryName(getContext().getContentResolver(), uri)));
+        if (uri != null && !unique.contains(uri)) unique.add(uri);
       }
-      JSObject out;
-      if (media.isEmpty()) {
-        out = new JSObject();
-        out.put("entries", new JSArray());
-        out.put("failed", new JSArray());
-        out.put("skipped", skipped);
-        out.put("count", 0);
-        call.resolve(out);
-        return;
+      JSArray entries = new JSArray();
+      JSArray failed = new JSArray();
+      JSArray skipped = new JSArray();
+      String firstError = "";
+      for (Uri uri : unique) {
+        String name = queryName(getContext().getContentResolver(), uri);
+        if (!intentIsMedia && looksNonMedia(name, uri)) {
+          skipped.put(name);
+          continue;
+        }
+        try {
+          JSObject entry = importSharedUri(uri, name, intentMime);
+          if (entry != null) entries.put(entry);
+          else skipped.put(name);
+        } catch (Throwable e) {
+          String reason = shortError(e);
+          failed.put(name + "：" + reason);
+          if (firstError.isEmpty()) firstError = name + "：" + reason;
+        }
       }
-      importUris(call, media, skipped);
+      JSObject out = new JSObject();
+      out.put("entries", entries);
+      out.put("failed", failed);
+      out.put("skipped", skipped);
+      out.put("count", entries.length());
+      if (!firstError.isEmpty()) out.put("error", firstError);
+      call.resolve(out);
     } catch (Throwable e) {
       call.reject("接收分享失败：" + e.getMessage());
     }
+  }
+
+  /** 名字带明确非媒体扩展名、且 URI mime 也不是音视频 → 不用试了，直接跳过 */
+  private boolean looksNonMedia(String name, Uri uri) {
+    String ext = extOf(name);
+    if (ext.isEmpty()) return false;
+    if (MEDIA_EXTS.contains(ext)) return false;
+    try {
+      String mime = getContext().getContentResolver().getType(uri);
+      if (mime != null && (mime.startsWith("video/") || mime.startsWith("audio/"))) return false;
+    } catch (Throwable ignored) {
+      // ignore
+    }
+    return true;
+  }
+
+  /**
+   * 0.4.118：分享 / 「用其他应用打开」的 URI 兜底导入。
+   * 复制到临时文件 → 按 mime/扩展名/文件头判断 → 补扩展名 → 挪进私有目录；不是音视频返回 null。
+   */
+  private JSObject importSharedUri(Uri uri, String displayName, String intentMime) throws Exception {
+    ContentResolver cr = getContext().getContentResolver();
+    String raw = sanitizeName(displayName);
+    String ext = extOf(raw);
+    if (!ext.isEmpty() && !MEDIA_EXTS.contains(ext)) ext = "";
+    File dir = mediaDir();
+    if (!dir.exists() && !dir.mkdirs()) throw new Exception("无法创建目录");
+    File tmp = new File(dir, ".share-" + System.nanoTime() + ".part");
+    InputStream in = null;
+    try {
+      in = cr.openInputStream(uri);
+    } catch (Throwable e) {
+      in = null;
+    }
+    if (in == null) {
+      // 少数 App 给的是 file:// 路径：直接按路径读
+      try {
+        String path = uri.getPath();
+        if (path != null && !path.isEmpty()) in = new java.io.FileInputStream(path);
+      } catch (Throwable ignored) {
+        // ignore
+      }
+    }
+    if (in == null) throw new Exception("读不到文件（对方 App 没有给 BiliLite 读取权限）");
+    try {
+      FileOutputStream out = new FileOutputStream(tmp);
+      try {
+        byte[] buf = new byte[64 * 1024];
+        int read;
+        while ((read = in.read(buf)) > 0) out.write(buf, 0, read);
+        out.flush();
+      } finally {
+        try {
+          out.close();
+        } catch (Throwable ignored) {
+          // ignore
+        }
+      }
+    } finally {
+      try {
+        in.close();
+      } catch (Throwable ignored) {
+        // ignore
+      }
+    }
+    if (tmp.length() <= 0) {
+      tmp.delete();
+      throw new Exception("文件是空的");
+    }
+
+    // 判断类型：URI mime → 扩展名 → intent mime → 文件头
+    String mime = "";
+    try {
+      String m = cr.getType(uri);
+      if (m != null) mime = m.toLowerCase(Locale.ROOT);
+    } catch (Throwable ignored) {
+      // ignore
+    }
+    if (mime.isEmpty() && !ext.isEmpty()) mime = mimeOf(null, raw).toLowerCase(Locale.ROOT);
+    if ((mime.isEmpty() || mime.equals("application/octet-stream") || mime.equals("*/*")) && !intentMime.isEmpty()) {
+      mime = intentMime;
+    }
+    if (mime.isEmpty() || mime.equals("application/octet-stream") || mime.equals("*/*")) {
+      String sniffed = sniffMime(tmp);
+      if (!sniffed.isEmpty()) mime = sniffed;
+    }
+    boolean isMedia = mime.startsWith("video/") || mime.startsWith("audio/");
+    if (!isMedia && !ext.isEmpty() && MEDIA_EXTS.contains(ext)) isMedia = true;
+    if (!isMedia) {
+      tmp.delete();
+      return null;
+    }
+
+    // 补全扩展名（WPS 云盘给的 URI 经常没有扩展名，没扩展名视频可能放不出来）
+    String targetExt = ext;
+    if (targetExt.isEmpty()) targetExt = extForMime(mime);
+    String base = raw;
+    if (!ext.isEmpty() && !targetExt.isEmpty()) base = raw.substring(0, raw.length() - ext.length() - 1);
+    if (base.isEmpty()) base = "导入的视频";
+    String finalName = sanitizeName(base + (targetExt.isEmpty() ? "" : "." + targetExt));
+    File target = new File(dir, finalName);
+    if (target.isFile() && target.length() == tmp.length()) {
+      tmp.delete();
+    } else {
+      if (target.exists()) {
+        String b = finalName;
+        String e2 = "";
+        int dot = finalName.lastIndexOf('.');
+        if (dot > 0) {
+          b = finalName.substring(0, dot);
+          e2 = finalName.substring(dot);
+        }
+        for (int i = 2; i < 1000; i++) {
+          File next = new File(dir, b + "-" + i + e2);
+          if (!next.exists()) {
+            target = next;
+            break;
+          }
+        }
+      }
+      if (target.exists()) target.delete();
+      if (!tmp.renameTo(target)) {
+        tmp.delete();
+        throw new Exception("保存文件失败");
+      }
+    }
+    return describe(target, mime);
+  }
+
+  /** 读文件头判断容器类型（拿不到 mime 且没扩展名时用） */
+  private String sniffMime(File file) {
+    try (InputStream in = new java.io.FileInputStream(file)) {
+      byte[] b = new byte[16];
+      int n = in.read(b);
+      if (n < 8) return "";
+      int b0 = b[0] & 0xff;
+      int b1 = b[1] & 0xff;
+      int b2 = b[2] & 0xff;
+      int b3 = b[3] & 0xff;
+      if (b[4] == 'f' && b[5] == 't' && b[6] == 'y' && b[7] == 'p') return "video/mp4";
+      if (b[0] == 'F' && b[1] == 'L' && b[2] == 'V') return "video/x-flv";
+      if (b0 == 0x1a && b1 == 0x45 && b2 == 0xdf && b3 == 0xa3) return "video/x-matroska";
+      if (b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' && n >= 12) {
+        if (b[8] == 'W' && b[9] == 'A' && b[10] == 'V') return "audio/wav";
+        return "video/x-msvideo";
+      }
+      if (b[0] == 'I' && b[1] == 'D' && b[2] == '3') return "audio/mpeg";
+      if (b[0] == 'O' && b[1] == 'g' && b[2] == 'g' && b[3] == 'S') return "audio/ogg";
+      if (b0 == 0xff && (b1 == 0xfb || b1 == 0xf3)) return "audio/mpeg";
+      if (b0 == 0x00 && b1 == 0x00 && b2 == 0x01 && b3 == 0xba) return "video/mpeg";
+      return "";
+    } catch (Throwable ignored) {
+      return "";
+    }
+  }
+
+  /** mime → 扩展名（补全用） */
+  private String extForMime(String mime) {
+    if (mime == null) return "";
+    String m = mime.toLowerCase(Locale.ROOT);
+    if (m.startsWith("video/mp4")) return "mp4";
+    if (m.startsWith("video/x-matroska")) return "mkv";
+    if (m.startsWith("video/webm")) return "webm";
+    if (m.startsWith("video/quicktime")) return "mov";
+    if (m.startsWith("video/x-flv")) return "flv";
+    if (m.startsWith("video/x-msvideo")) return "avi";
+    if (m.startsWith("video/mp2t")) return "ts";
+    if (m.startsWith("video/mpeg")) return "mpg";
+    if (m.startsWith("video/3gpp")) return "3gp";
+    if (m.startsWith("audio/mpeg")) return "mp3";
+    if (m.startsWith("audio/mp4") || m.startsWith("audio/x-m4a")) return "m4a";
+    if (m.startsWith("audio/wav") || m.startsWith("audio/x-wav")) return "wav";
+    if (m.startsWith("audio/ogg")) return "ogg";
+    if (m.startsWith("audio/flac") || m.startsWith("audio/x-flac")) return "flac";
+    if (m.startsWith("audio/aac")) return "aac";
+    return "";
+  }
+
+  private String shortError(Throwable e) {
+    if (e == null) return "未知错误";
+    String m = e.getMessage();
+    if (m == null || m.isEmpty() || m.equals("null")) m = e.getClass().getSimpleName();
+    return m.length() > 80 ? m.substring(0, 80) + "…" : m;
   }
 
   /**

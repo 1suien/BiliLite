@@ -66,15 +66,23 @@ public class MainActivity extends BridgeActivity {
   protected void onNewIntent(Intent intent) {
     super.onNewIntent(intent);
     setIntent(intent);
-    if (captureSharedIntent(intent)) {
-      try {
-        if (getBridge() != null && getBridge().getWebView() != null) {
-          getBridge().getWebView().post(() -> getBridge().triggerWindowJSEvent("localShare"));
-        }
-      } catch (Throwable ignored) {
-        // 通知失败也没关系：下次 onResume 时渲染层还会再问一次
+    if (captureSharedIntent(intent)) notifyShared();
+  }
+
+  /** 通知渲染层来取分享过来的文件（窗口里的 `localShare` 事件） */
+  private void notifyShared() {
+    try {
+      if (getBridge() != null && getBridge().getWebView() != null) {
+        getBridge().getWebView().post(() -> getBridge().triggerWindowJSEvent("localShare"));
       }
+    } catch (Throwable ignored) {
+      // 通知失败也没关系：onResume 里还会再通知一次
     }
+  }
+
+  /** 0.4.118：悬浮窗/分屏里 App 一直「可见」，visibilitychange 不会触发；恢复时再提醒一次渲染层去取 */
+  static boolean hasPendingShared() {
+    return pendingSharedIntent != null;
   }
 
   /** 取出并清空待处理的分享 intent（LocalMediaPlugin.sharedPending 调用） */
@@ -84,19 +92,20 @@ public class MainActivity extends BridgeActivity {
     return intent;
   }
 
-  /** 判断是不是「分享/打开文件」的 intent，是就存起来 */
+  /**
+   * 判断是不是「分享/打开文件」的 intent，是就存起来。
+   * 0.4.118：不再只认 SEND/SEND_MULTIPLE/VIEW —— WPS 网盘「用其他应用打开」在部分版本里给的是
+   * 自定义 action 或带 ClipData 的 intent；只要带着文件地址（data / clipData / EXTRA_STREAM）且不是
+   * 正常的启动 MAIN intent，就当作分享收下。
+   */
   private boolean captureSharedIntent(Intent intent) {
     if (intent == null) return false;
     String action = intent.getAction();
-    if (!Intent.ACTION_SEND.equals(action)
-        && !Intent.ACTION_SEND_MULTIPLE.equals(action)
-        && !Intent.ACTION_VIEW.equals(action)) {
-      return false;
-    }
     boolean hasData = intent.getData() != null
         || intent.getClipData() != null
         || intent.hasExtra(Intent.EXTRA_STREAM);
     if (!hasData) return false;
+    if (Intent.ACTION_MAIN.equals(action)) return false;
     pendingSharedIntent = intent;
     return true;
   }
@@ -106,6 +115,8 @@ public class MainActivity extends BridgeActivity {
     super.onResume();
     // 兜底：万一 onCreate 时 WebView 还没建好（换 Activity 重建、进程恢复等）
     applyDesktopUserAgent();
+    // 0.4.118：还有没被取走的分享 intent 就再通知一次（悬浮窗一直 visible、事件可能丢）
+    if (pendingSharedIntent != null) notifyShared();
   }
 
   /** 让 WebView 发出的所有请求（含渲染层直接 fetch 的 DASH 分片）都带桌面 Chrome UA。 */

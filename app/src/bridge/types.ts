@@ -106,6 +106,11 @@ export interface LocalPickResult {
   canceled?: boolean
   dir?: string
   truncated?: boolean
+  /** 0.4.118：分享导入失败的条目（名字：原因） */
+  failed?: string[]
+  /** 0.4.118：不是音视频而跳过的文件名 */
+  skipped?: string[]
+  error?: string
 }
 
 export interface WbiBridge {

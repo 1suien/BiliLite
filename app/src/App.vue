@@ -263,9 +263,16 @@ async function importSharedMedia() {
   if (bili.platform !== 'android') return
   sharedBusy = true
   try {
-    const res = await bili.local.sharedPending()
+    const res: any = await bili.local.sharedPending()
     const entries = (res && res.entries) || []
-    if (!entries.length) return
+    const failed: string[] = (res && res.failed) || []
+    const skipped: string[] = (res && res.skipped) || []
+    // 0.4.118：没导入成功时也要有提示——以前直接 return，用户看到的就是「点了没反应」
+    if (!entries.length) {
+      if (failed.length) ui.err(`收到分享但读不出来：${String(failed[0]).slice(0, 90)}`)
+      else if (skipped.length) ui.err(`收到分享的文件不是视频/音频：${skipped.slice(0, 2).join('、')}`)
+      return
+    }
     for (const entry of entries) {
       await putLocal({
         id: entry.id,
@@ -275,11 +282,16 @@ async function importSharedMedia() {
         mtime: Number(entry.mtime) || 0,
       })
     }
-    ui.ok(entries.length > 1 ? `已收到 ${entries.length} 个视频，去「本地」里挑一个播` : `已收到「${entries[0].name}」，开始播放`)
+    if (failed.length || skipped.length) {
+      ui.toast(`已收到 ${entries.length} 个，另有 ${failed.length + skipped.length} 个没导入（不是视频或读不出来）`, 'info', 3400)
+    } else {
+      ui.ok(entries.length > 1 ? `已收到 ${entries.length} 个视频，去「本地」里挑一个播` : `已收到「${entries[0].name}」，开始播放`)
+    }
     if (entries.length === 1) router.push(`/local/${entries[0].id}`)
     else router.push('/local')
   } catch (e: any) {
     console.warn('[share] 导入分享的视频失败：', e && e.message)
+    ui.err(`接收分享失败：${String((e && e.message) || e).slice(0, 90)}`)
   } finally {
     sharedBusy = false
   }

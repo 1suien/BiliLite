@@ -642,3 +642,15 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - **0.4.117**：改为**先过滤 `completed`/≤3 秒，再按 bvid 去重**——一个合集只保留「最近一次有进度（>3 秒且未看完）的分P」；仍不截 6 条（横排可左右滑）；手滑点开同合集 1 秒/已看完的分P 不会把有进度的那集顶掉。删除只删当前卡片对应的那条观看记录（删完若该合集还有其它有进度分P，卡片自动换成那一条）。详见 [docs/148-继续学习一个合集只留最近一次.md](docs/148-继续学习一个合集只留最近一次.md)。
 - **验证**：`check-continue` 21/21（新增 H 合集两集都有进度 → 只显示 H2）；回归 check-learn108 23/23、check-learn109 21/21、check-play99 8/8、check-resume107 17/17、check-embedded112 30/30、check-nohome 10/10、check-local19 13/13、check-notesfold 19/19、check-notespage 24/24、check-countup 35/35、check-sidepomo 19/19、check-update 17/17、check-login98 15/15、check-noach 13/13、check-backup 55/55、check-quote 19/19、check-nocomment 14/14、test-quotes 19/19；包内版本串只有 0.4.117。
 - **APK**：`BiliLite-0.4.117-debug.apk`，8,175,435 B，sha256 `cc702ca0ed51d331bc61199e0a8acd50ec9329dd03d2aca372fcff9bfe5614b1`，versionCode 121 / 0.4.117。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`；Release：[v0.4.117-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.117-restore)。
+
+## 修复 WPS「用其他应用打开」选 BiliLite 没反应（0.4.118）
+
+用户发录屏：在 WPS 云盘打开视频 →「用其他应用打开」→ 选 BiliLite → 切到本地页**没反应**（列表空、无提示）。
+
+- **关键改动**：`LocalMediaPlugin.sharedPending` 从「先按 mime/扩展名筛，再复制」改成**先复制再判断**（`importSharedUri`：复制临时文件 → URI mime/扩展名/intent mime/文件头依次判断音视频 → 自动补扩展名）；WPS 云盘的 `content://` 常取不到 mime、文件名没扩展名，正好会被旧逻辑跳过。
+- 收分享放宽：`MainActivity.captureSharedIntent` 不再限定 SEND/SEND_MULTIPLE/VIEW（带 data/clipData/EXTRA_STREAM 且非 ACTION_MAIN 就收）；`onResume` 也补发一次 `localShare`（小窗/分屏里 `visibilitychange` 不触发）。
+- 提示不再静默：`App.vue` 对 `failed`/`skipped` 弹 toast（「收到分享但读不出来：原因」「收到分享的文件不是视频/音频：xxx」），成功+部分跳过也会说明。
+- 本地页版本号：`LocalView` 不再写死 `v0.4.27`，改为读真实安装版本（浏览器预览回落构建常量）。
+- **验证**：`check-share` 14/14（新增，mock 钩子模拟 android + 分享结果）；19 个回归全过（local19、learn108/109、play99、resume107、embedded112、nohome、notesfold、notespage、countup、sidepomo、update、login98、noach、backup、quote、nocomment、test-quotes、continue）。
+- **APK**：`BiliLite-0.4.118-debug.apk`，8,178,476 B，sha256 `29bd4549acaa4eb0c5b9d770b96acaf20fd484ca80747b262a58f5a2e3deb331`，versionCode 122 / 0.4.118。下载：`http://127.0.0.1:3080/dl/BiliLite-0.4.118-debug.apk`（`.../dl/BiliLite-latest.apk`）；Release：[v0.4.118-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.118-restore)；详见 [docs/149](docs/149-修复WPS用其他应用打开无法导入.md)。
+- **限制**：无真机实测；若 WPS 侧没把临时文件的读取权限给 BiliLite，会明确提示「读不到文件（App 没有把文件读取权限给 BiliLite）」，此时仍可用 WPS「下载」到平板 → 本地页「本地导入」。

@@ -1,12 +1,12 @@
 {
-  "versionCode": 121,
-  "versionName": "0.4.117",
-  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.117-restore/BiliLite-0.4.117-debug.apk",
-  "sha256": "cc702ca0ed51d331bc61199e0a8acd50ec9329dd03d2aca372fcff9bfe5614b1",
-  "size": 8175435,
-  "publishedAt": "2026-12-22T02:36:14+08:00",
+  "versionCode": 122,
+  "versionName": "0.4.118",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.118-restore/BiliLite-0.4.118-debug.apk",
+  "sha256": "29bd4549acaa4eb0c5b9d770b96acaf20fd484ca80747b262a58f5a2e3deb331",
+  "size": 8178476,
+  "publishedAt": "2026-12-23T02:13:53+08:00",
   "notes": [
-    "继续学习一个合集只保留最近一次有进度的分P（修 0.4.116 同合集多集都显示）；仍不限 6 条",
-    "学习页「继续学习」每个合集只占一张卡=最近看到的那一集；点开 1 秒分P不会顶掉有进度的分P；删除只删当前卡片对应记录"
+    "修复 WPS 网盘「用其他应用打开」选 BiliLite 后没反应：分享导入失败会明确报错，没扩展名/取不到 mime 的视频也能导入并自动补扩展名",
+    "本地页右上角改为显示真实安装版本号；微信/QQ 等「发送给 BiliLite」同样受益"
   ]
 }
