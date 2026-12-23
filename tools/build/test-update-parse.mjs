@@ -85,7 +85,21 @@ eq('GitHub versionName', pg && pg.versionName, '0.4.97')
 eq('GitHub apk 选带版本号的资产', pg && pg.apk, 'https://example.com/0.4.97.apk')
 eq('GitHub sha256 取 digest', pg && pg.sha256, 'abc123')
 eq('GitHub size', pg && pg.size, 7600000)
-ok('GitHub notes 非空且不超过 4 条', pg && pg.notes.length > 0 && pg.notes.length <= 4, JSON.stringify(pg && pg.notes))
+ok('GitHub notes 取列表要点（最多 6 条）', pg && pg.notes.length > 0 && pg.notes.length <= 6, JSON.stringify(pg && pg.notes))
+eq('GitHub notes 优先取 - 列表项', pg && pg.notes, ['修复应用内更新', '默认更新源改 GitHub'])
+// 0.4.119：没有列表项时才退回普通短句；跳过标题、纯版本行与下载/安装等章节
+const ghPlain = {
+  ...gh,
+  body: '# BiliLite 0.4.98（本机构建）\n\nBiliLite v0.4.98\n\n这一版主要改进了登录时的网络超时处理，并在失败时给出更清楚的提示。\n\n下载：见附件\n',
+}
+const pgPlain = parseGithubRelease(JSON.stringify(ghPlain))
+ok('无列表时退回普通短句', pgPlain && pgPlain.notes.length === 1 && pgPlain.notes[0].includes('网络超时'), JSON.stringify(pgPlain && pgPlain.notes))
+const ghManyBullets = {
+  ...gh,
+  body: '- 一\n- 二\n- 三\n- 四\n- 五\n- 六\n- 七\n- 八\n',
+}
+const pgMany = parseGithubRelease(JSON.stringify(ghManyBullets))
+ok('列表要点最多 6 条', pgMany && pgMany.notes.length === 6, JSON.stringify(pgMany && pgMany.notes))
 
 // 4) 自动识别 + isNewer
 ok('parseUpdateBody 识别清单', !!parseUpdateBody(JSON.stringify(manifest)))

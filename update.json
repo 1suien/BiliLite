@@ -1,12 +1,12 @@
 {
-  "versionCode": 122,
-  "versionName": "0.4.118",
-  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.118-restore/BiliLite-0.4.118-debug.apk",
-  "sha256": "29bd4549acaa4eb0c5b9d770b96acaf20fd484ca80747b262a58f5a2e3deb331",
-  "size": 8178476,
-  "publishedAt": "2026-12-23T02:13:53+08:00",
+  "versionCode": 123,
+  "versionName": "0.4.119",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.119-restore/BiliLite-0.4.119-debug.apk",
+  "sha256": "f1f462570327e8b02c32c82a93625a06a6d6d4ec4dd5092023967ff0fb5461fb",
+  "size": 8179278,
+  "publishedAt": "2026-12-23T06:30:52+08:00",
   "notes": [
-    "修复 WPS 网盘「用其他应用打开」选 BiliLite 后没反应：分享导入失败会明确报错，没扩展名/取不到 mime 的视频也能导入并自动补扩展名",
-    "本地页右上角改为显示真实安装版本号；微信/QQ 等「发送给 BiliLite」同样受益"
+    "更新改成弹窗：发现新版本 / 当前版本与安装包大小 / 更新内容要点 / 下载并安装 / 稍后 / 忽略此版本",
+    "弹窗里显示下载进度条与百分比；下载失败会在弹窗里显示原因；原有检查/忽略/自动检查逻辑不变"
   ]
 }

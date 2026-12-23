@@ -654,3 +654,14 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - **验证**：`check-share` 14/14（新增，mock 钩子模拟 android + 分享结果）；19 个回归全过（local19、learn108/109、play99、resume107、embedded112、nohome、notesfold、notespage、countup、sidepomo、update、login98、noach、backup、quote、nocomment、test-quotes、continue）。
 - **APK**：`BiliLite-0.4.118-debug.apk`，8,178,476 B，sha256 `29bd4549acaa4eb0c5b9d770b96acaf20fd484ca80747b262a58f5a2e3deb331`，versionCode 122 / 0.4.118。下载：`http://127.0.0.1:3080/dl/BiliLite-0.4.118-debug.apk`（`.../dl/BiliLite-latest.apk`）；Release：[v0.4.118-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.118-restore)；详见 [docs/149](docs/149-修复WPS用其他应用打开无法导入.md)。
 - **限制**：无真机实测；若 WPS 侧没把临时文件的读取权限给 BiliLite，会明确提示「读不到文件（App 没有把文件读取权限给 BiliLite）」，此时仍可用 WPS「下载」到平板 → 本地页「本地导入」。
+
+## 更新提示改成弹窗（0.4.119）
+
+用户发录屏（另一款 BiliLite 的更新弹窗）+「更新这样弹窗更新」——把 0.4.66 起的底部更新条换成居中弹窗：
+
+- 新增 `app/src/components/UpdateDialog.vue`（删 `UpdateBar.vue`）：标题「发现新版本 vX.Y.Z」、副标题「当前版本 vA.B.C · 安装包 N.N MB」、「更新内容」要点列表、主按钮「下载并安装」（下载中显示进度条 + `下载中 50% · 3.6 MB/7.2 MB`，按钮禁用）、底部「稍后」「忽略此版本」、最下方「下载不成功？用浏览器打开下载页」；错误（下载失败/需要权限）显示在弹窗里。
+- 更新说明取值：`utils/updateParse.ts` 的 `notesFromBody` 优先取 GitHub Release 正文的列表项（最多 6 条），没有列表才退回普通短句；清单 `notes` 上限 4→6。
+- 逻辑沿用：自动检查/24h 频控/忽略版本/下载校验安装/设置页检查与更新源都不变。
+- **验证**：`check-update` 重写为弹窗版 **32/32**；`test-update-parse` **31/31**；19 个回归全过（share、local19、learn108/109、play99、resume107、embedded112、nohome、notesfold、notespage、countup、sidepomo、login98、noach、backup、quote、nocomment、continue、test-quotes）。
+- **APK**：`BiliLite-0.4.119-debug.apk`，8,179,278 B，sha256 `f1f462570327e8b02c32c82a93625a06a6d6d4ec4dd5092023967ff0fb5461fb`，versionCode 123 / 0.4.119。下载：`http://127.0.0.1:3080/dl/BiliLite-0.4.119-debug.apk`（`.../dl/BiliLite-latest.apk`）；Release：[v0.4.119-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.119-restore)；详见 [docs/150](docs/150-更新改成弹窗.md)。
+- **限制**：真机未实测（弹窗是 WebView 内组件，浏览器 32/32；下载/安装走 0.4.66 起未改的原生 Update 插件）；更新说明最多 6 条要点。

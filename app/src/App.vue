@@ -20,7 +20,7 @@ import LoginModal from '@/components/LoginModal.vue'
 import ConfirmModal from '@/components/ConfirmModal.vue'
 import { useUiStore } from '@/stores/ui'
 import { useUpdateStore } from '@/stores/update'
-import UpdateBar from '@/components/UpdateBar.vue'
+import UpdateDialog from '@/components/UpdateDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
 import { useLearnStore } from '@/stores/learn'
@@ -572,6 +572,6 @@ onUnmounted(() => {
     <Toasts />
     <LoginModal />
     <ConfirmModal />
-    <UpdateBar />
+    <UpdateDialog />
 </div>
 </template>

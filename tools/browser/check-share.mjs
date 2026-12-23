@@ -15,7 +15,7 @@
  * 原生侧（MainActivity / LocalMediaPlugin 的复制与嗅探）不在浏览器里测，靠编译与真机确认。
  */
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
@@ -28,6 +28,7 @@ const PORT = argPort >= 0 ? Number(argv[argPort + 1]) : 4251
 const HEADED = argv.includes('--headed')
 const BASE = `http://127.0.0.1:${PORT}/`
 const OUT = process.env.CHECK_SHARE_OUT || '/tmp/bililite-check-share'
+const APP_VERSION = JSON.parse(readFileSync(resolve(APP, 'package.json'), 'utf8')).version
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
 function browserEnv() {
@@ -132,7 +133,7 @@ try {
     await page.waitForSelector('[data-local-version]', { timeout: 8000 })
     await wait(500)
     const ver = (await page.locator('[data-local-version]').innerText()).trim()
-    check('本地页版本号显示真实版本（不再写死 v0.4.27）', ver === 'v0.4.118', ver)
+    check('本地页版本号显示真实版本（不再写死 v0.4.27）', ver === `v${APP_VERSION}`, ver)
     await page.screenshot({ path: `${OUT}/4-local-version.png` })
     check('成功场景无真实 console/page error', errors.length === 0, errors.slice(0, 2).join(' | '))
     await page.close()

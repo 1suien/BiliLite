@@ -1829,92 +1829,169 @@ body.has-reminder .page-float {
 .note-bar .nb-sub:hover { color: var(--t2); }
 
 /* 底部「发现新版本」更新条（本机 0.4.66） */
-.update-bar {
+.update-mask {
   position: fixed;
-  left: 16px;
-  right: 16px;
-  bottom: 14px;
-  z-index: 90;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  background: var(--card);
-  border: 1px solid var(--line-strong);
-  border-radius: 14px;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
-}
-.update-bar .ub-ico {
-  width: 36px;
-  height: 36px;
-  flex: none;
-  border-radius: 10px;
+  inset: 0;
+  z-index: 95;
+  background: rgba(0, 0, 0, 0.56);
+  backdrop-filter: blur(3px);
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--brand-soft);
-  color: var(--link);
-  font-size: 17px;
+  padding: 20px;
 }
-.update-bar .ub-main {
-  flex: 1;
-  min-width: 0;
-}
-.update-bar .ub-title {
-  font-size: 14px;
-}
-.update-bar .ub-cur {
-  margin-left: 8px;
-  font-size: 12px;
-  color: var(--t3);
-}
-.update-bar .ub-notes {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--t3);
-}
-.update-bar .ub-note::before {
-  content: '· ';
-}
-.update-bar .ub-err {
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--danger);
-}
-.update-bar .ub-prog {
+.update-dialog {
+  width: 420px;
+  max-width: 100%;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  padding: 20px 20px 14px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  width: 200px;
-  flex: none;
+  gap: 10px;
 }
-.update-bar .ub-prog-bar {
-  height: 4px;
-  border-radius: 2px;
+.update-dialog .ud-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.update-dialog h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+.update-dialog .ud-x {
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border: none;
+  background: transparent;
+  color: var(--t3);
+  font-size: 20px;
+  line-height: 1;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.update-dialog .ud-x:hover {
+  background: var(--card);
+  color: var(--t1);
+}
+.update-dialog .ud-x:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.update-dialog .ud-sub {
+  font-size: 12.5px;
+  color: var(--t3);
+}
+.update-dialog .ud-notes-head {
+  margin-top: 4px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--t1);
+}
+.update-dialog .ud-notes {
+  font-size: 13px;
+  color: var(--t2);
+  line-height: 1.7;
+}
+.update-dialog .ud-ver {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--t3);
+  margin-bottom: 6px;
+}
+.update-dialog .ud-notes ul {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.update-dialog .ud-notes li {
+  word-break: break-word;
+}
+.update-dialog .ud-err {
+  color: var(--danger);
+  font-size: 12.5px;
+  word-break: break-word;
+}
+.update-dialog .ud-prog {
+  margin-top: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.update-dialog .ud-prog-bar {
+  height: 5px;
+  border-radius: 3px;
   background: var(--line);
   overflow: hidden;
 }
-.update-bar .ub-prog-bar i {
+.update-dialog .ud-prog-bar i {
   display: block;
   height: 100%;
   background: var(--brand);
-  border-radius: 2px;
+  border-radius: 3px;
   transition: width 0.2s linear;
 }
-.update-bar .ub-prog-text {
-  font-size: 11.5px;
+.update-dialog .ud-prog-text {
+  font-size: 12px;
   color: var(--t3);
 }
+.update-dialog .ud-main-btn {
+  align-self: flex-end;
+  height: 40px;
+  padding: 0 22px;
+  border-radius: 999px;
+  font-size: 14px;
+  margin-top: 4px;
+}
+.update-dialog .ud-links {
+  display: flex;
+  justify-content: center;
+  gap: 26px;
+  margin-top: 2px;
+}
+.update-dialog .ud-link {
+  border: none;
+  background: transparent;
+  color: var(--t2);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+.update-dialog .ud-link:hover {
+  color: var(--t1);
+  background: var(--card);
+}
+.update-dialog .ud-link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.update-dialog .ud-web-row {
+  display: flex;
+  justify-content: center;
+}
+.update-dialog .ud-web {
+  font-size: 12px;
+  color: var(--t3);
+  text-decoration: underline;
+}
 @media (max-width: 720px) {
-  .update-bar {
-    flex-wrap: wrap;
-  }
-  .update-bar .ub-prog {
+  .update-dialog {
     width: 100%;
-    order: 5;
+    padding: 18px 16px 12px;
+  }
+  .update-dialog h3 {
+    font-size: 18px;
   }
 }
 

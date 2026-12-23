@@ -49,23 +49,35 @@ export function compareVersions(a: string, b: string): number {
   return 0
 }
 
-/** 把 GitHub Release 的 body（markdown 列表）压成最多 4 条一句的更新说明 */
+/**
+ * 把 GitHub Release 的 body（markdown）压成「更新内容」列表（0.4.119 起弹窗里展示逐条要点）：
+ * - 优先取列表项（`- ` / `* ` / `1. `），最多 6 条（Release 说明一般是「- 改动…」这种）；
+ * - 没有列表项时才退回取普通短句；
+ * - 跳过标题、纯版本行（`BiliLite v0.4.x`）、链接、以及下载/安装/校验/限制等章节的行。
+ */
 function notesFromBody(body: string): string[] {
-  const lines = String(body || '')
-    .split(/\r?\n/)
-    .map((l) =>
-      l
-        .replace(/^#{1,6}\s*/, '')
-        .replace(/^[-*+]\s+/, '')
-        .replace(/^\d+\.\s+/, '')
-        .replace(/\*\*/g, '')
-        .replace(/`/g, '')
-        .trim(),
-    )
-    .filter((l) => l.length > 0 && l.length < 120)
-    .filter((l) => !/^https?:\/\//i.test(l))
-    .filter((l) => !/^(下载|安装|校验|资产|已知限制|免责声明|免责)/.test(l))
-  return lines.slice(0, 4)
+  const bullets: string[] = []
+  const plain: string[] = []
+  for (const raw of String(body || '').split(/\r?\n/)) {
+    const isBullet = /^\s*(?:[-*+]|\d+\.)\s+/.test(raw)
+    if (/^\s*#{1,6}\s/.test(raw)) continue
+    const text = raw
+      .replace(/^\s*#{1,6}\s*/, '')
+      .replace(/^\s*[-*+]\s+/, '')
+      .replace(/^\s*\d+\.\s+/, '')
+      .replace(/^\s*>\s?/, '')
+      .replace(/\*\*/g, '')
+      .replace(/`/g, '')
+      .trim()
+    if (!text || text.length >= 140) continue
+    if (/^https?:\/\//i.test(text)) continue
+    if (/^(下载|安装|校验|资产|已知限制|免责声明|免责)/.test(text)) continue
+    if (/^BiliLite\s+v?\d/i.test(text)) continue
+    if (/^[-\u2014\u2013·•\s]+$/.test(text)) continue
+    if (isBullet) bullets.push(text)
+    else plain.push(text)
+  }
+  return (bullets.length ? bullets : plain).slice(0, 6)
 }
 
 /** 本机清单 update.json */
@@ -88,7 +100,7 @@ export function parseManifestBody(raw: string): ParsedUpdate | null {
     sha256: asString(json.sha256),
     size: asNumber(json.size),
     publishedAt: asString(json.publishedAt),
-    notes: Array.isArray(json.notes) ? json.notes.map((n: unknown) => asString(n)).filter(Boolean).slice(0, 4) : [],
+    notes: Array.isArray(json.notes) ? json.notes.map((n: unknown) => asString(n)).filter(Boolean).slice(0, 6) : [],
   }
 }
 
