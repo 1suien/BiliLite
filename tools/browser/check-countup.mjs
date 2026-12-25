@@ -167,6 +167,7 @@ try {
       hasTarget: !!document.querySelector('[data-side-pomo-target]'),
       hasFocusInput: !!document.querySelector('[data-side-pomo-focus]'),
       hasFull: !!document.querySelector('[data-side-pomo-full]'),
+      hasOldPrimary: !!document.querySelector('[data-side-pomo-primary]'),
     }
   })
   check('侧栏展开面板可见', panel0.visible, JSON.stringify(panel0))
@@ -175,6 +176,7 @@ try {
   check('番茄钟模式有目标下拉', panel0.hasTarget)
   check('番茄钟模式显示时长输入', panel0.hasFocusInput)
   check('面板里有全屏按钮', panel0.hasFull)
+  check('面板里不再有第二个开始/结束按钮（0.4.121 起只有卡片上那一个）', !panel0.hasOldPrimary)
 
   // 2) 切到正计时
   await page.click('[data-side-pomo-mode="countup"]')
@@ -182,22 +184,22 @@ try {
   const cntActive = await pick(page, '[data-side-pomo-mode="countup"]')
   const stopwatch = await pick(page, '[data-side-pomo-stopwatch]')
   const focusInput = await pick(page, '[data-side-pomo-focus]')
-  const primary0 = await pick(page, '[data-side-pomo-primary]')
+  const primary0 = await pick(page, '[data-side-pomo-toggle]')
   const state0 = await pick(page, '[data-side-pomo-state]')
   const c0 = await sideClock(page)
   check('正计时模式按钮变选中', !!cntActive && cntActive.class.includes('primary'), cntActive?.class)
   check('正计时显示秒表容器', !!stopwatch && stopwatch.visible)
   check('正计时不显示番茄时长输入', !focusInput || !focusInput.visible)
   check('正计时初始 00:00', c0 === '00:00', c0)
-  check('正计时主按钮仍是「开始专注」', !!primary0 && primary0.text.includes('开始专注'), primary0?.text)
+  check('正计时卡片按钮仍是「开始专注」', !!primary0 && primary0.text.includes('开始专注'), primary0?.text)
   check('正计时状态文案出现', (await bodyText(page)).includes('正计时'), state0?.text)
   await page.screenshot({ path: `${OUT}/1-countup-ready.png` })
 
   // —— 冻结时钟，方便把 30 秒门槛测出来 ——
   await page.clock.install({ time: new Date() })
 
-  // 3) 用面板主按钮开始正计时
-  await page.click('[data-side-pomo-primary]')
+  // 3) 用卡片上的按钮开始正计时（0.4.121 起面板里不再有第二个按钮）
+  await page.click('[data-side-pomo-toggle]')
   await page.clock.runFor(1200)
   const run1 = await sideClock(page)
   const running = await page.evaluate(() => {
@@ -206,14 +208,14 @@ try {
       pomoDisabled: !!pomoMode && pomoMode.disabled,
       state: (document.querySelector('[data-side-pomo-state]')?.textContent || '').trim(),
       toggle: (document.querySelector('[data-side-pomo-toggle]')?.textContent || '').replace(/\s+/g, ''),
-      primary: (document.querySelector('[data-side-pomo-primary]')?.textContent || '').trim(),
+      hasOldPrimary: !!document.querySelector('[data-side-pomo-primary]'),
     }
   })
   check('正计时开始后走秒（1 秒后 ≥ 1s）', secs(run1) >= 1, run1)
   check('计时中模式按钮禁用', running.pomoDisabled)
   check('状态标签显示正计时中', running.state.includes('正计时'), running.state)
-  check('主按钮在运行中变为「结束专注」', running.primary.includes('结束专注'), running.primary)
-  check('侧栏按钮显示暂停', running.toggle.includes('暂停'), running.toggle)
+  check('卡片按钮在运行中变为「结束专注」', running.toggle.includes('结束专注'), running.toggle)
+  check('运行中面板里仍没有第二个按钮', !running.hasOldPrimary)
   await page.screenshot({ path: `${OUT}/2-countup-running.png` })
 
   // 快进到 33 秒
@@ -223,7 +225,7 @@ try {
 
   // 4) 结束正计时：要确认 → 写一条 completed 记录 → 不进休息
   const before = (await readFocusSessions(page)).length
-  await page.click('[data-side-pomo-primary]')
+  await page.click('[data-side-pomo-toggle]')
   await page.clock.runFor(300)
   const modal = await page.evaluate(() => {
     const m = document.querySelector('.overlay .modal')
@@ -250,15 +252,15 @@ try {
   check('没有进入休息（页面无「休息中」）', !afterTxt.includes('休息中'), '')
   const afterState = await pick(page, '[data-side-pomo-state]')
   check('侧栏回到「已暂停」', !!afterState && afterState.text.includes('已暂停'), afterState?.text)
-  const primary1 = await pick(page, '[data-side-pomo-primary]')
-  check('主按钮回到「开始专注」', !!primary1 && primary1.text.includes('开始专注'), primary1?.text)
+  const primary1 = await pick(page, '[data-side-pomo-toggle]')
+  check('卡片按钮回到「开始专注」', !!primary1 && primary1.text.includes('开始专注'), primary1?.text)
   check('结束提示「正计时结束」/计入学习时长', /正计时结束|计入学习/.test(afterTxt), '')
 
   // 5) 不足 30 秒手动结束：不写记录
   const before2 = (await readFocusSessions(page)).length
-  await page.click('[data-side-pomo-primary]')
+  await page.click('[data-side-pomo-toggle]')
   await page.clock.runFor(3000)
-  await page.click('[data-side-pomo-primary]')
+  await page.click('[data-side-pomo-toggle]')
   await page.clock.runFor(300)
   await page.click('.overlay .modal .btn.danger')
   await page.clock.runFor(1200)

@@ -1,12 +1,12 @@
 {
-  "versionCode": 124,
-  "versionName": "0.4.120",
-  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.120-restore/BiliLite-0.4.120-debug.apk",
-  "sha256": "1c9bdf35f285809ddbfc6834d1fa6ff0e9344597259701a47bb02b5199d83497",
-  "size": 8179282,
-  "publishedAt": "2026-12-25T03:02:32+08:00",
+  "versionCode": 125,
+  "versionName": "0.4.121",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.121-restore/BiliLite-0.4.121-debug.apk",
+  "sha256": "44d54f12dc7c5c85dadcabe730bdeffcc2aa90e67c4bd9525c6262ccd87cb094",
+  "size": 8179243,
+  "publishedAt": "2026-12-25T03:24:54+08:00",
   "notes": [
-    "侧栏番茄钟卡片按钮「开始」改成「开始专注」",
-    "未开始时按钮显示「开始专注」（不换行）；运行中仍为「暂停」；计时与记录逻辑不变"
+    "侧栏番茄钟只保留卡片上一个按钮：未开始时「开始专注」，进行中变「结束专注」（点它确认后结束并记入专注记录），跳过休息；展开面板里不再有第二个开始按钮",
+    "侧栏番茄钟卡片按钮现在一个就够：空闲显示「开始专注」，点一下开始；进行中显示「结束专注」，再点确认结束。休息时显示「跳过休息」。展开面板里的重复按钮已去掉（保留全屏）。"
   ]
 }

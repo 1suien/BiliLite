@@ -673,3 +673,14 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - `app/src/components/SidePomodoro.vue` 的 `[data-side-pomo-toggle]`：未开始时显示「开始专注」（不再带 ▶ 图标，4 个字正好放下、不换行）；运行中仍显示「⏸ 暂停」。其余逻辑（与专注目标共用计时、展开完整控制区、重置、学习页圆环）不变。
 - **验证**：`check-sidepomo` 19/19、`check-countup` 35/35、`check-nohome` 10/10；包内 `data-side-pomo-toggle` 附近为 `开始专注 / 暂停`。
 - **APK**：`BiliLite-0.4.120-debug.apk`，8,179,282 B，sha256 `1c9bdf35f285809ddbfc6834d1fa6ff0e9344597259701a47bb02b5199d83497`，versionCode 124 / 0.4.120。下载：`http://127.0.0.1:3080/dl/BiliLite-0.4.120-debug.apk`（`.../dl/BiliLite-latest.apk`）；Release：[v0.4.120-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.120-restore)；详见 [docs/151](docs/151-侧栏番茄钟按钮开始专注.md)。
+
+## 侧栏番茄钟只留一个按钮：开始专注 ↔ 结束专注（0.4.121）
+
+用户截图（展开面板里还有一个「开始专注」）+「删除下面的开始专注，上面的一个开始专注再次点击结束专注」+「开始专注按钮显示在暂停位置」：
+
+- `app/src/components/SidePomodoro.vue` 卡片上的主按钮 `[data-side-pomo-toggle]`（原「开始 / 暂停」的位置）改用 `pomo.primaryLabel` / `pomo.primaryAction()`：空闲 **开始专注**、进行中 **结束专注**（点它弹确认框「结束这次专注？」，确认后结束并记入专注记录；30 秒内不记）、休息中 **跳过休息**；不再有单独的「暂停」。
+- 展开面板里重复的「开始专注」按钮（`data-side-pomo-primary`）已删除，面板底部只保留「全屏」按钮。
+- 其余不变：与专注目标共用计时、展开面板的模式 / 目标 / 时长 / 重置、全屏圆环、学习页专注目标与专注记录。
+- **验证**：`check-sidepomo` 24/24、`check-countup` 36/36；回归 `check-nohome` / `check-learn108` / `check-learn109` / `check-update` / `check-share` / `check-continue` 全过；`vue-tsc` 0 错、`npm run build` ✓。
+- **APK**：`BiliLite-0.4.121-debug.apk`，8,179,243 B，sha256 `44d54f12dc7c5c85dadcabe730bdeffcc2aa90e67c4bd9525c6262ccd87cb094`，versionCode 125 / 0.4.121。下载：`http://127.0.0.1:3080/dl/BiliLite-0.4.121-debug.apk`（`.../dl/BiliLite-latest.apk`）；Release：[v0.4.121-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.121-restore)；详见 [docs/152](docs/152-侧栏番茄钟只留一个按钮.md)。
+- **限制**：卡片上不再有「暂停」——运行中只能「结束专注」（会先确认）；取消确认不会结束计时。真机未额外验证。

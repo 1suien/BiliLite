@@ -91,6 +91,12 @@ function onDuration(which: 'focus' | 'break', e: Event) {
   pomo.reset()
 }
 
+const toggleTitle = computed(() => {
+  if (!pomo.running) return '开始专注'
+  if (pomo.clockMode === 'countup' || pomo.mode === 'focus') return '结束专注（会确认并记进专注记录）'
+  return '跳过休息'
+})
+
 /** 全屏专注：去学习页并打开大圆环 */
 function openFull() {
   pomo.requestFull()
@@ -163,11 +169,10 @@ onMounted(() => {
             class="btn sm sp-toggle"
             :class="pomo.running ? 'ghost' : 'primary'"
             data-side-pomo-toggle
-            :title="pomo.running ? '暂停计时' : '开始计时'"
-            @click.stop="pomo.toggle()"
+            :title="toggleTitle"
+            @click.stop="pomo.primaryAction()"
           >
-            <Icon v-if="pomo.running" name="pause" :size="12" />
-            {{ pomo.running ? '暂停' : '开始专注' }}
+            {{ pomo.primaryLabel }}
           </button>
           <button
             class="btn sm ghost sp-reset"
@@ -255,14 +260,6 @@ onMounted(() => {
       </div>
 
       <div class="sp-panel-btns">
-        <button
-          class="btn sm primary"
-          data-side-pomo-primary
-          title="开始 / 结束这一轮（结束会确认并记进专注记录）"
-          @click.stop="pomo.primaryAction()"
-        >
-          {{ pomo.primaryLabel }}
-        </button>
         <button
           class="btn sm ghost"
           data-side-pomo-full

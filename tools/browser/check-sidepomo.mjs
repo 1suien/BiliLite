@@ -4,7 +4,8 @@
  *
  * 断言：
  *  - 左侧栏里有番茄钟卡片（在侧栏宽度内），显示 mm:ss 与初始时长
- *  - 点「开始」走秒；点「暂停」停住；点「重置」回到初始时长
+ *  - 点「开始专注」走秒；再点（变「结束专注」）弹确认，取消继续走、确认结束；点「重置」回到初始时长
+ *  - 展开面板里没有第二个「开始专注」按钮（0.4.121 起只有卡片上那一个）
  *  - 与学习页专注面板同步：侧栏开始 → 学习页圆环时钟一致、状态「进行中」；学习页点开始 → 侧栏也在走
  *  - 切到别的页面侧栏仍在走；小按钮不跳页；点卡片空白处跳到学习页
  *  - 无 console 错误
@@ -120,19 +121,21 @@ try {
   const t0 = await sideClock(page)
   check('侧栏时钟是 mm:ss', /^\d{2}:\d{2}$/.test(t0), t0)
   check('初始时长 25:00（与默认专注时长一致）', t0 === '25:00', t0)
-  check('初始按钮是「开始」', (await toggleText(page)).includes('开始'), await toggleText(page))
+  check('初始按钮是「开始专注」', (await toggleText(page)).includes('开始专注'), await toggleText(page))
+  const hasOldPrimary = await page.evaluate(() => !!document.querySelector('[data-side-pomo-primary]'))
+  check('展开面板里没有第二个「开始专注」按钮', !hasOldPrimary)
 
-  // 1) 侧栏点开始 → 走秒
+  // 1) 侧栏点开始专注 → 走秒；按钮变「结束专注」
   await page.click('[data-side-pomo-toggle]')
   await wait(2300)
   const t1 = await sideClock(page)
   check('侧栏点开始后时钟在走', secs(t1) < secs(t0) && secs(t0) - secs(t1) >= 2, `${t0} -> ${t1}`)
-  check('按钮变「暂停」', (await toggleText(page)).includes('暂停'), await toggleText(page))
+  check('按钮变「结束专注」', (await toggleText(page)).includes('结束专注'), await toggleText(page))
   const modeText = await page.evaluate(() => document.querySelector('.sp-mode')?.textContent || '')
   check('模式标签显示专注中', modeText.includes('专注'), modeText)
   await page.screenshot({ path: `${OUT}/1-running.png` })
 
-  // 2) 切到习惯页 → 侧栏仍在走；小按钮不跳页
+  // 2) 切到习惯页 → 侧栏仍在走；点「结束专注」弹确认：取消继续走、确认才结束；小按钮不跳页
   await page.evaluate(() => {
     location.hash = '#/habit'
   })
@@ -143,15 +146,27 @@ try {
   check('切到别的页面侧栏计时继续走', secs(t3) < secs(t2), `${t2} -> ${t3}`)
   await page.click('[data-side-pomo-toggle]')
   await wait(400)
+  const modalText = await page.evaluate(() => document.querySelector('.overlay .modal')?.innerText || '')
+  check('点「结束专注」弹出确认框', modalText.includes('结束这次专注'), modalText.replace(/\s+/g, ' ').slice(0, 40))
   const hashAfterBtn = await page.evaluate(() => location.hash)
   check('点小按钮不会跳页（仍停在 #/habit）', hashAfterBtn === '#/habit', hashAfterBtn)
-  const pausedA = await sideClock(page)
-  await wait(1300)
-  const pausedB = await sideClock(page)
-  check('暂停后时钟停住', pausedA === pausedB, `${pausedA} == ${pausedB}`)
-  const modePaused = await page.evaluate(() => document.querySelector('.sp-mode')?.textContent || '')
-  check('暂停后模式标签显示已暂停', modePaused.includes('已暂停'), modePaused)
-  await page.screenshot({ path: `${OUT}/2-paused-other-page.png` })
+  await page.locator('.overlay .modal .btn.ghost', { hasText: '取消' }).click()
+  await wait(300)
+  const tCancel = await sideClock(page)
+  await wait(1200)
+  const tCancel2 = await sideClock(page)
+  check('取消结束确认后计时继续走', secs(tCancel2) < secs(tCancel), `${tCancel} -> ${tCancel2}`)
+  check('取消后按钮仍是「结束专注」', (await toggleText(page)).includes('结束专注'), await toggleText(page))
+  await page.click('[data-side-pomo-toggle]')
+  await wait(350)
+  await page.locator('.overlay .modal .btn.danger').click()
+  await wait(700)
+  const tEnded = await sideClock(page)
+  check('确认结束这一轮后回到初始时长', tEnded === t0, `${tEnded} vs ${t0}`)
+  const modeEnded = await page.evaluate(() => document.querySelector('.sp-mode')?.textContent || '')
+  check('结束后模式标签显示已暂停', modeEnded.includes('已暂停'), modeEnded)
+  check('结束后按钮变回「开始专注」', (await toggleText(page)).includes('开始专注'), await toggleText(page))
+  await page.screenshot({ path: `${OUT}/2-after-end-other-page.png` })
 
   // 3) 点卡片空白处 → 跳学习页
   const cardBox = await page.evaluate(() => {
@@ -170,7 +185,7 @@ try {
   await wait(2200)
   const afterStart = await sideClock(page)
   check('从学习页点侧栏开始后时钟在走', secs(afterStart) < secs(beforeStart), `${beforeStart} -> ${afterStart}`)
-  check('点开始后侧栏按钮变「暂停」', (await toggleText(page)).includes('暂停'), await toggleText(page))
+  check('点开始后侧栏按钮变「结束专注」', (await toggleText(page)).includes('结束专注'), await toggleText(page))
   const learnHasTimer = await page.evaluate(() => !!document.querySelector('.fh-actions') || !!document.querySelector('.fh-clock'))
   check('学习页计时区已删（无 .fh-clock/.fh-actions）', !learnHasTimer)
 
@@ -179,7 +194,7 @@ try {
   await wait(500)
   const tReset = await sideClock(page)
   check('重置后回到初始时长', tReset === t0, `${tReset} vs ${t0}`)
-  check('重置后侧栏按钮变「开始」', (await toggleText(page)).includes('开始'), await toggleText(page))
+  check('重置后侧栏按钮变回「开始专注」', (await toggleText(page)).includes('开始专注'), await toggleText(page))
   await page.screenshot({ path: `${OUT}/3-after-reset.png` })
 
   check('无真实 console error / pageerror', errors.length === 0, errors.slice(0, 2).join(' | '))
