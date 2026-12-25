@@ -166,8 +166,8 @@ onMounted(() => {
             :title="pomo.running ? '暂停计时' : '开始计时'"
             @click.stop="pomo.toggle()"
           >
-            <Icon :name="pomo.running ? 'pause' : 'play'" :size="12" />
-            {{ pomo.running ? '暂停' : '开始' }}
+            <Icon v-if="pomo.running" name="pause" :size="12" />
+            {{ pomo.running ? '暂停' : '开始专注' }}
           </button>
           <button
             class="btn sm ghost sp-reset"

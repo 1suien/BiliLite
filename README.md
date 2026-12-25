@@ -665,3 +665,11 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - **验证**：`check-update` 重写为弹窗版 **32/32**；`test-update-parse` **31/31**；19 个回归全过（share、local19、learn108/109、play99、resume107、embedded112、nohome、notesfold、notespage、countup、sidepomo、login98、noach、backup、quote、nocomment、continue、test-quotes）。
 - **APK**：`BiliLite-0.4.119-debug.apk`，8,179,278 B，sha256 `f1f462570327e8b02c32c82a93625a06a6d6d4ec4dd5092023967ff0fb5461fb`，versionCode 123 / 0.4.119。下载：`http://127.0.0.1:3080/dl/BiliLite-0.4.119-debug.apk`（`.../dl/BiliLite-latest.apk`）；Release：[v0.4.119-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.119-restore)；详见 [docs/150](docs/150-更新改成弹窗.md)。
 - **限制**：真机未实测（弹窗是 WebView 内组件，浏览器 32/32；下载/安装走 0.4.66 起未改的原生 Update 插件）；更新说明最多 6 条要点。
+
+## 侧栏番茄钟按钮改成「开始专注」（0.4.120）
+
+用户发学习页截图 +「开始专注替代开始」——侧栏番茄钟卡片里的小按钮从「开始」改成「开始专注」：
+
+- `app/src/components/SidePomodoro.vue` 的 `[data-side-pomo-toggle]`：未开始时显示「开始专注」（不再带 ▶ 图标，4 个字正好放下、不换行）；运行中仍显示「⏸ 暂停」。其余逻辑（与专注目标共用计时、展开完整控制区、重置、学习页圆环）不变。
+- **验证**：`check-sidepomo` 19/19、`check-countup` 35/35、`check-nohome` 10/10；包内 `data-side-pomo-toggle` 附近为 `开始专注 / 暂停`。
+- **APK**：`BiliLite-0.4.120-debug.apk`，8,179,282 B，sha256 `1c9bdf35f285809ddbfc6834d1fa6ff0e9344597259701a47bb02b5199d83497`，versionCode 124 / 0.4.120。下载：`http://127.0.0.1:3080/dl/BiliLite-0.4.120-debug.apk`（`.../dl/BiliLite-latest.apk`）；Release：[v0.4.120-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.120-restore)；详见 [docs/151](docs/151-侧栏番茄钟按钮开始专注.md)。

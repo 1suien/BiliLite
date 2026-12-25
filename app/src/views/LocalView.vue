@@ -20,7 +20,7 @@ import { formatClock, relativeTime } from '@/utils/format'
 import type { LocalVideo } from '@/types'
 
 /** 当前构建版本（0.4.118：改成读真实安装包版本，之前写死 0.4.27 会误导排查） */
-const BUILD_VERSION = '0.4.119'
+const BUILD_VERSION = '0.4.120'
 const APP_VERSION = ref('')
 
 /** 原实现额外用了 pos / thumb / missing 三个字段（types.ts 里没有），此处本地扩展 */
