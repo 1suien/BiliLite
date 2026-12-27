@@ -59,6 +59,8 @@ let openedBvid = ''
  * 而不是停在一个「视频正在小窗播放」的占位画面上。
  */
 let resumeOverride = 0
+/** 本机 0.4.122：本实例真正开始播的那个分P 的 cid（防止换分P 重挂载时把旧分P的位置写到新分P名下） */
+let loadedCid = ''
 
 /**
  * 本机定制 0.4.107：打开视频时如果是接着上次进度播的，在画面上给一条
@@ -1070,6 +1072,7 @@ async function loadAll() {
     (p) => p.bvid === id && p.page >= 1 && p.page <= pages.value.length,
   )
   pageIndex.value = byQuery >= 0 ? byQuery : byCid >= 0 ? byCid : saved ? saved.page - 1 : 0
+  loadedCid = String(cid.value)
   loading.value = false
   await nextTick()
   // 笔记/相关推荐不依赖拉流：先加载，避免拉流慢或失败时笔记区一直空着
@@ -1170,6 +1173,15 @@ function startTime() {
   const saved = learn.get(bvid.value, cid.value)
   if (!saved || !saved.seconds) return 0
   const pageDur = Number((pages.value[pageIndex.value] || {}).duration) || 0
+  // 本机 0.4.122：用当前分P自己的时长兜底。旧版切分P会把上一P的位置写进这一P的进度
+  // （seconds 远超本P时长、duration 是上一P的），按 saved.duration 算「快看完」会放行，
+  // 于是下一P 从上一P 的位置起播。这里一律当没进度，并顺手把这条脏记录改回 0（自愈）。
+  if (pageDur > 0 && saved.seconds > pageDur - 2) {
+    learn
+      .save({ ...(progressData() as any), seconds: 0, duration: pageDur, completed: false })
+      .catch(() => {})
+    return 0
+  }
   const total = saved.duration || pageDur || video.value.duration || 0
   if ((total && saved.seconds > total - 12) || saved.seconds < 4) return 0
   return saved.seconds
@@ -1542,6 +1554,9 @@ function stopTimers() {
 /** 立刻把当前播放位置写库（不停止计时器）：切后台/关页/隐藏时用（0.4.107） */
 function saveProgressNow() {
   if (!player) return
+  // 本机 0.4.122：只允许把进度写到「本实例正在播的这个分P」名下；
+  // 如果 cid 已经不是本实例加载时的分P（重挂载/换分P 竞态），直接不写，避免污染下一分P。
+  if (loadedCid && String(cid.value) !== loadedCid) return
   const at = playAt()
   const total = duration.value || 0
   if (at > 0) {
@@ -1912,17 +1927,20 @@ function toggleMute() {
   player && player.setMuted?.(muted.value)
 }
 
-/** 选分P */
+/** 选分P（本机 0.4.122 修「播完下一P跳到上一P位置」） */
 async function selectPage(i: number) {
   if (i === pageIndex.value) return
+  // 先把当前分P的进度/笔记/计时器收尾（用旧分P的 cid，不会写串）
   flushProgress()
-  pageIndex.value = i
   lastSavedAt = -1
-  router.replace({ name: 'video', params: { bvid: bvid.value }, query: { p: i + 1 } })
+  // 关键：这里不再先改 pageIndex、也不再在本实例里 loadPlayurl——
+  // App.vue 的 :key 用的是 route.fullPath，改 query.p 会让播放页重建，
+  // 新实例会按 query.p 从 0（或该分P自己的旧进度）起播。
+  // 旧实例随后卸载时 flushProgress 保存的仍是旧分P的正确进度，
+  // 不会再拿旧分P的位置给新分P建记录。
   status.value = '切换分P…'
-  // 笔记按分P独立：换 P 后清空草稿、重载这一 P 的笔记
   noteText.value = ''
-  await Promise.all([loadPlayurl(), loadNotes()])
+  await router.replace({ name: 'video', params: { bvid: bvid.value }, query: { p: i + 1 } })
 }
 
 /** 切清晰度（重新拉一次 playurl） */

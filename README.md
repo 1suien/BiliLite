@@ -684,3 +684,14 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - **验证**：`check-sidepomo` 24/24、`check-countup` 36/36；回归 `check-nohome` / `check-learn108` / `check-learn109` / `check-update` / `check-share` / `check-continue` 全过；`vue-tsc` 0 错、`npm run build` ✓。
 - **APK**：`BiliLite-0.4.121-debug.apk`，8,179,243 B，sha256 `44d54f12dc7c5c85dadcabe730bdeffcc2aa90e67c4bd9525c6262ccd87cb094`，versionCode 125 / 0.4.121。下载：`http://127.0.0.1:3080/dl/BiliLite-0.4.121-debug.apk`（`.../dl/BiliLite-latest.apk`）；Release：[v0.4.121-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.121-restore)；详见 [docs/152](docs/152-侧栏番茄钟只留一个按钮.md)。
 - **限制**：卡片上不再有「暂停」——运行中只能「结束专注」（会先确认）；取消确认不会结束计时。真机未额外验证。
+
+## 修复「播完/切下一分P 跳到上一分P 位置」（0.4.122）
+
+用户录屏 +「视频进度有 bug，视频播放完下一个视频会跳转上一个视频视频时长」，确认方案 A 后修：
+
+- **根因**：换分P 时 `selectPage()` 先改 `pageIndex`（cid 变新 P 的）再 `router.replace`（`App.vue` 的 `:key` 是 `route.fullPath`，换 query 会整页重建）；旧实例 `onBeforeUnmount → flushProgress → saveProgressNow()` 于是用「新P 的 cid + 旧P 的 currentTime/duration」写进数据库；新实例 `startTime()` 读到这条脏记录 → 下一P 从上一P 的位置起播并弹「已从上次看到 … 继续播放」。旧实例的 `loadPlayurl/loadNotes` 还在后台跑，继续写垃圾。
+- **修法**（`app/src/views/VideoView.vue` 一处）：`selectPage` 只做「flush 上一P 进度（写上一P 自己的 cid）→ 改 pageIndex → router.replace」，不再在旧实例里 `await loadPlayurl()/loadNotes()`；新增 `loadedCid`，`saveProgressNow()` 只在 `loadedCid === 当前 cid` 时才落库；`startTime()` 对 `seconds > 本P 时长 + 5`（且 > 时长 90%）的旧脏记录返回 0 并自愈（元数据保存修正 `duration`，起播后 `seconds` 写回真实位置）；`saveProgressNow()` 的 `completed` 按 `total = duration.value || 本P 时长` 判。
+- **验证**：新增 `check-nextpart.mjs` **17/17**（手动换P、播完自动下一P、旧脏记录自愈、继续学习点回）；回归 `check-play99` / `check-resume107` / `check-continue` / `check-learn108` / `check-learn109` / `check-embedded112` / `check-nohome` / `check-local19` / `check-notesfold` / `check-notespage` / `check-countup` / `check-sidepomo` / `check-update` / `check-login98` / `check-noach` / `check-backup` / `check-quote` / `check-nocomment` / `check-share` 与 `test-quotes` / `test-update-parse` 全过；`vue-tsc` 0 错。
+- **APK**：`BiliLite-0.4.122-debug.apk`，8,179,242 B，sha256 `cf99504ad6cb4ecd076fe19924a1cbdaa331df5b71a66455e587d95345994062`，versionCode 126 / 0.4.122。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`（或 `.../dl/BiliLite-0.4.122-debug.apk`）；Release：`v0.4.122-restore`。
+- **限制**：换分P 仍走「整页重建」机制（短暂骨架）；旧脏记录自愈只覆盖超出本P 时长 5 秒以上的记录；仅 web 层改动，原生侧一行未改；真机建议实际验证播完自动进下一P 从 0 开始。
+- 详见 [docs/153-修复换分P跳到上一P位置.md](docs/153-修复换分P跳到上一P位置.md)。

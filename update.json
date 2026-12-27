@@ -1,12 +1,12 @@
 {
-  "versionCode": 125,
-  "versionName": "0.4.121",
-  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.121-restore/BiliLite-0.4.121-debug.apk",
-  "sha256": "44d54f12dc7c5c85dadcabe730bdeffcc2aa90e67c4bd9525c6262ccd87cb094",
-  "size": 8179243,
-  "publishedAt": "2026-12-25T03:24:54+08:00",
+  "versionCode": 126,
+  "versionName": "0.4.122",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.122-restore/BiliLite-0.4.122-debug.apk",
+  "sha256": "cf99504ad6cb4ecd076fe19924a1cbdaa331df5b71a66455e587d95345994062",
+  "size": 8179242,
+  "publishedAt": "2026-12-27T09:56:20+08:00",
   "notes": [
-    "侧栏番茄钟只保留卡片上一个按钮：未开始时「开始专注」，进行中变「结束专注」（点它确认后结束并记入专注记录），跳过休息；展开面板里不再有第二个开始按钮",
-    "侧栏番茄钟卡片按钮现在一个就够：空闲显示「开始专注」，点一下开始；进行中显示「结束专注」，再点确认结束。休息时显示「跳过休息」。展开面板里的重复按钮已去掉（保留全屏）。"
+    "修复「播完/切下一分P 跳到上一分P 位置」：换分P 不再把上一P 的位置写进下一P 的进度，下一P 从 0 起播；旧的脏进度自动恢复",
+    "0.4.121 用户升级后，之前点过分P 的视频进度记录可能被写脏（下一P 位置=上一P 位置），本版起播时自动归零修复"
   ]
 }
