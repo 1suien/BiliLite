@@ -1660,16 +1660,18 @@ body.has-reminder .page-float {
   color: var(--t3);
   margin-left: 4px;
 }
+/* 0.4.123：分P 列表弹层改为在触发按钮的正上方展开（右边缘与按钮对齐，向上生长） */
 .parts-pop {
   position: absolute;
-  right: calc(100% + 10px);
+  right: 0;
   left: auto;
-  top: 50%;
-  transform: translateY(-50%);
+  top: auto;
+  bottom: calc(100% + 8px);
+  transform: none;
   z-index: 30;
   width: 400px;
   max-width: calc(100vw - 32px);
-  max-height: min(58vh, 460px);
+  max-height: min(62vh, 480px);
   overflow: auto;
   background: var(--card);
   border: 1px solid var(--line-strong);

@@ -1,12 +1,12 @@
 {
-  "versionCode": 126,
-  "versionName": "0.4.122",
-  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.122-restore/BiliLite-0.4.122-debug.apk",
-  "sha256": "cf99504ad6cb4ecd076fe19924a1cbdaa331df5b71a66455e587d95345994062",
-  "size": 8179242,
-  "publishedAt": "2026-12-27T09:56:20+08:00",
+  "versionCode": 127,
+  "versionName": "0.4.123",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.123-restore/BiliLite-0.4.123-debug.apk",
+  "sha256": "8c682e4d8c5e52270bdd5b9a5f2991eb0b854c4b161d26fd5adb13ae554b997c",
+  "size": 8179236,
+  "publishedAt": "2026-12-28T01:50:45+08:00",
   "notes": [
-    "修复「播完/切下一分P 跳到上一分P 位置」：换分P 不再把上一P 的位置写进下一P 的进度，下一P 从 0 起播；旧的脏进度自动恢复",
-    "0.4.121 用户升级后，之前点过分P 的视频进度记录可能被写脏（下一P 位置=上一P 位置），本版起播时自动归零修复"
+    "分P 列表弹层改为在「共 NP · 当前 Pxx」按钮正上方展开（右对齐、向上生长），不再盖住视频区中部和触发按钮",
+    "功能不变；窄屏仍为底部弹层"
   ]
 }

@@ -695,3 +695,12 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - **APK**：`BiliLite-0.4.122-debug.apk`，8,179,242 B，sha256 `cf99504ad6cb4ecd076fe19924a1cbdaa331df5b71a66455e587d95345994062`，versionCode 126 / 0.4.122。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`（或 `.../dl/BiliLite-0.4.122-debug.apk`）；Release：`v0.4.122-restore`。
 - **限制**：换分P 仍走「整页重建」机制（短暂骨架）；旧脏记录自愈只覆盖超出本P 时长 5 秒以上的记录；仅 web 层改动，原生侧一行未改；真机建议实际验证播完自动进下一P 从 0 开始。
 - 详见 [docs/153-修复换分P跳到上一P位置.md](docs/153-修复换分P跳到上一P位置.md)。
+
+## 分P 列表弹层移到按钮正上方（0.4.123）
+
+用户截图 +「点击打开的分p列表放在点击打开的上方，先出图片展示看看效果」：先做了一张真实渲染效果图（155 个分P 的 mock 视频）给用户确认，回复「做」后出 0.4.123。
+
+- **改动**（`app/src/styles/global.css` 的 `.parts-pop`，纯 CSS）：`right: 0; top: auto; bottom: calc(100% + 8px); transform: none;`，最大高度 `min(62vh, 480px)`——弹层底边贴「共 NP · 当前 Pxx」按钮上沿上方 8px、右边缘与按钮对齐、向上生长；不再盖住视频区中部和触发按钮。`PartList.vue` / `VideoView.vue` 交互逻辑一行未改；窄屏（≤720px）仍是底部弹层；原生侧未改。
+- **验证**：新增 `check-partpop.mjs` **19/19**（mock 155 个分P，断言弹层在按钮正上方 gap=8px、右边缘对齐、不压按钮、宽 400、完整在视口内、155 项、当前项高亮 P47、筛选 L013 剩 4 项、跳到当前、再点关闭、选 P48 后按钮更新）；回归 `check-play99` 8/8、`check-resume107` 17/17、`check-nextpart` 17/17、`check-embedded112` 30/30、`check-notesfold` 19/19、`check-notespage` 24/24、`check-continue` 21/21、`check-learn108` 23/23、`check-learn109` 21/21、`check-nohome` 10/10、`check-local19` 13/13、`check-share` 14/14、`check-update` 32/32、`check-countup` 36/36、`check-sidepomo` 24/24、`check-login98` 15/15、`check-noach` 13/13、`check-backup` 55/55、`check-quote` 19/19、`check-nocomment` 14/14 与 `test-buffered` 17/17、`test-quality`、`test-update-parse`、`test-quotes` 19/19、`test-timeout` 8/8 全过；`vue-tsc` 0 错。
+- **APK**：`BiliLite-0.4.123-debug.apk`，8,179,236 B，sha256 `8c682e4d8c5e52270bdd5b9a5f2991eb0b854c4b161d26fd5adb13ae554b997c`，versionCode 127 / 0.4.123。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`（或 `.../dl/BiliLite-0.4.123-debug.apk`）；Release：[v0.4.123-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.123-restore)；详见 [docs/154](docs/154-分P列表改为在按钮上方展开.md)。
+- **限制**：弹层固定向上展开，按钮贴近视口顶部时会被截断（没做向下翻转）；窄屏仍是底部弹层；仅 CSS 改动，真机未额外验证。
