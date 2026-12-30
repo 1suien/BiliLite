@@ -1,12 +1,12 @@
 {
-  "versionCode": 127,
-  "versionName": "0.4.123",
-  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.123-restore/BiliLite-0.4.123-debug.apk",
-  "sha256": "8c682e4d8c5e52270bdd5b9a5f2991eb0b854c4b161d26fd5adb13ae554b997c",
-  "size": 8179236,
-  "publishedAt": "2026-12-28T01:50:45+08:00",
+  "versionCode": 128,
+  "versionName": "0.4.124",
+  "apk": "https://github.com/1suien/BiliLite/releases/download/v0.4.124-restore/BiliLite-0.4.124-debug.apk",
+  "sha256": "9a925c242c0a8fb2c65433a3228b81e97d558617768a65429b430f9de882636a",
+  "size": 8179757,
+  "publishedAt": "2026-12-30T09:25:19+08:00",
   "notes": [
-    "分P 列表弹层改为在「共 NP · 当前 Pxx」按钮正上方展开（右对齐、向上生长），不再盖住视频区中部和触发按钮",
-    "功能不变；窄屏仍为底部弹层"
+    "修复画面左右滑动调不了进度：斜向起手不再被判成竖向滑动；触摸兜底；直链模式跳转不再把播放重置到 0",
+    "横滑调进度：松手才跳，浮层显示目标时间；纯竖向拖动不触发；点按仍然暂停/播放"
   ]
 }

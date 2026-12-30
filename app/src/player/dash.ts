@@ -1740,6 +1740,16 @@ class DashKernel implements DashPlayer {
     this.requestSeek(sec)
   }
 
+  /** 0.4.124：当前是否渐进流/直链（durl，无 DASH 轨）——这种情况不能重建 MediaSource */
+  private isDirectPayload(): boolean {
+    const p: any = this.payload
+    if (!p) return false
+    const dash = p.dash || {}
+    const dv = dash.video || dash.videos || []
+    const pv = p.videos || []
+    return !(Array.isArray(dv) && dv.length > 0) && !(Array.isArray(pv) && pv.length > 0)
+  }
+
   /** 真正执行一次跳转：缓冲内直接改时间，否则重建一次（失败重试 1 次） */
   private async runSeek(at: number) {
     if (this.destroyed) return
@@ -1748,6 +1758,14 @@ class DashKernel implements DashPlayer {
       if (this.isBuffered(at)) {
         try {
           this.video.currentTime = at
+        } catch {}
+        return
+      }
+      // 0.4.124：直链/渐进流（durl）没有 DASH 轨可续流——交给 <video> 自己按 Range 跳
+      if (this.isDirectPayload()) {
+        try {
+          this.video.currentTime = at
+          this.hooks.onStatus?.('')
         } catch {}
         return
       }

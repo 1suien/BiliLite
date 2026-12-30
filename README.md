@@ -704,3 +704,13 @@ APK：`BiliLite-0.4.99-debug.apk`，7,625,822 B，sha256 `e0f4497144212c0df009c7
 - **验证**：新增 `check-partpop.mjs` **19/19**（mock 155 个分P，断言弹层在按钮正上方 gap=8px、右边缘对齐、不压按钮、宽 400、完整在视口内、155 项、当前项高亮 P47、筛选 L013 剩 4 项、跳到当前、再点关闭、选 P48 后按钮更新）；回归 `check-play99` 8/8、`check-resume107` 17/17、`check-nextpart` 17/17、`check-embedded112` 30/30、`check-notesfold` 19/19、`check-notespage` 24/24、`check-continue` 21/21、`check-learn108` 23/23、`check-learn109` 21/21、`check-nohome` 10/10、`check-local19` 13/13、`check-share` 14/14、`check-update` 32/32、`check-countup` 36/36、`check-sidepomo` 24/24、`check-login98` 15/15、`check-noach` 13/13、`check-backup` 55/55、`check-quote` 19/19、`check-nocomment` 14/14 与 `test-buffered` 17/17、`test-quality`、`test-update-parse`、`test-quotes` 19/19、`test-timeout` 8/8 全过；`vue-tsc` 0 错。
 - **APK**：`BiliLite-0.4.123-debug.apk`，8,179,236 B，sha256 `8c682e4d8c5e52270bdd5b9a5f2991eb0b854c4b161d26fd5adb13ae554b997c`，versionCode 127 / 0.4.123。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`（或 `.../dl/BiliLite-0.4.123-debug.apk`）；Release：[v0.4.123-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.123-restore)；详见 [docs/154](docs/154-分P列表改为在按钮上方展开.md)。
 - **限制**：弹层固定向上展开，按钮贴近视口顶部时会被截断（没做向下翻转）；窄屏仍是底部弹层；仅 CSS 改动，真机未额外验证。
+
+
+## 修复画面横滑无法调进度（0.4.124）
+
+用户反馈「视频左右滑动无法调进度」。原因是 0.4.34 的手势用第一个超过 10px 的采样点一锤定音（`|dx| > |dy| ? seek : ignore`）：真机手指起手带一点斜向分量就被锁成竖向滑动，整次手势失效，松手还按「点按」把视频暂停（截图里正好是暂停态）。顺带发现网页直链（durl）模式横滑 seek 会走 `openDash` 抛错，把播放重置回 0。
+
+- **改动**（纯 web 层，原生侧一行未改）：`app/src/views/VideoView.vue` 手势方向判定放宽（`|dx|>=10 && |dx|>=|dy|*0.5` 即进横滑；只有 `|dy|>=18` 且横向不足一半才算竖向；已判竖向但后面横向拖明显会翻盘）；`.player-stage` 加 `touchstart/touchmove/touchend/touchcancel` 兜底（仅在 pointer 手势没接管时生效，避免双触发），点按/双击判定共用一套收尾逻辑；`app/src/player/dash.ts` `runSeek` 对直链/渐进流（无 DASH 轨）直接改 `video.currentTime`。
+- **验证**：新增 `tools/browser/check-seekgesture.mjs` **17/17**（CDP 触摸：水平横滑 → 提示 + `embedSeek` + 时间变化 + 不误暂停；斜向起手 → 仍能横滑 seek；纯竖向 → 不触发；点按 → 暂停/播放；合成 TouchEvent → touch 兜底；双击右半屏 → 快进；网页直链 → 时间真正前进不重置）；回归 21 个浏览器脚本 + `test-buffered`/`test-quality`/`test-update-parse`/`test-quotes`/`test-timeout` 全过。
+- **APK**：`BiliLite-0.4.124-debug.apk`，8,179,757 B，sha256 `9a925c242c0a8fb2c65433a3228b81e97d558617768a65429b430f9de882636a`，versionCode 128 / 0.4.124。下载：`http://127.0.0.1:3080/dl/BiliLite-latest.apk`（或 `.../dl/BiliLite-0.4.124-debug.apk`）；Release：[v0.4.124-restore](https://github.com/1suien/BiliLite/releases/tag/v0.4.124-restore)；详见 [docs/155](docs/155-修复横滑无法调进度.md)、截图 [横滑调进度-提示浮层.png](reference/screenshots/横滑调进度-提示浮层.png)。
+- **限制**：横滑灵敏度不变（满宽 ±120 秒，松手才跳）；竖向拖动不触发横滑；真机需实际再滑一下确认（无头浏览器已用 CDP 触摸复现并验证修复）。

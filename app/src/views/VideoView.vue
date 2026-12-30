@@ -1799,6 +1799,93 @@ let suppressStageClick = false
 /** 横滑灵敏度：整个画面宽度对应 ±120 秒 */
 const STAGE_SEEK_SPAN = 120
 
+/** 0.4.124：舞台元素（用于手势宽度/左右半屏判断） */
+function stageEl(): HTMLElement | null {
+  const el = videoEl.value
+  const stage = el && (el.closest('.player-stage') as HTMLElement | null)
+  return stage || (el ? (el.parentElement as HTMLElement | null) : null)
+}
+
+/** 0.4.124：手势力判定与提示（pointer 与 touch 两条路径共用） */
+function moveStageGesture(g: { x: number; y: number; startT: number; mode: 'pending' | 'seek' | 'ignore' }, x: number, y: number, w: number) {
+  const dx = x - g.x
+  const dy = y - g.y
+  const adx = Math.abs(dx)
+  const ady = Math.abs(dy)
+  if (g.mode === 'pending') {
+    if (adx < 10 && ady < 10) return
+    // 0.4.124：允许轻微斜向起手（真机手指滑动常带斜向分量）——只要横向够明显就当横滑；
+    // 只有明显竖向（|dy| 过半且 ≥18px）才当滚动手势放弃
+    if (adx >= 10 && adx >= ady * 0.5) g.mode = 'seek'
+    else if (ady >= 18) g.mode = 'ignore'
+    else return
+    if (g.mode === 'seek') ctlVisible.value = false
+  } else if (g.mode === 'ignore') {
+    // 0.4.124：起手被判竖向，但后面横向拖明显 → 翻盘成横滑（touch-action:none，页面不会滚，安全）
+    if (adx > 28 && adx > ady * 1.2) {
+      g.mode = 'seek'
+      ctlVisible.value = false
+    }
+    return
+  }
+  if (g.mode !== 'seek') return
+  const width = Math.max(240, w || 240)
+  const delta = Math.round((dx / width) * STAGE_SEEK_SPAN)
+  const total = duration.value || 0
+  const target = Math.max(0, Math.min(g.startT + delta, total > 1 ? total - 0.4 : g.startT + delta))
+  seekHint.value = { delta, target }
+}
+
+/** 0.4.124：手势结束（pointer 与 touch 共用） */
+function finishStageGesture(x: number, y: number, isTouch: boolean) {
+  const g = stageGesture
+  stageGesture = null
+  if (!g) return
+  if (g.mode === 'seek') {
+    suppressStageClick = true
+    const hint = seekHint.value
+    seekHint.value = null
+    // 只跳一次（播放器内部再做防抖/串行化）
+    if (hint && Math.abs(hint.delta) >= 2) requestSeekTo(hint.target)
+    setTimeout(() => {
+      suppressStageClick = false
+    }, 400)
+    return
+  }
+  if (g.mode === 'ignore') return
+  // 鼠标交给 click / dblclick，触摸在这里判定单击 vs 双击
+  if (!isTouch) return
+  suppressStageClick = true
+  setTimeout(() => {
+    suppressStageClick = false
+  }, 400)
+  const now = Date.now()
+  const rect = stageEl()?.getBoundingClientRect()
+  if (now - stageLastTap.t < 320 && Math.abs(x - stageLastTap.x) < 80) {
+    if (stageTapTimer) {
+      clearTimeout(stageTapTimer)
+      stageTapTimer = null
+    }
+    const step = Number(settings.settings.seekStep) || 10
+    const leftHalf = !!rect && x < rect.left + rect.width / 2
+    const at = Math.max(0, playAt() + (leftHalf ? -step : step))
+    requestSeekTo(at)
+    const total = duration.value || at
+    seekHint.value = { delta: leftHalf ? -step : step, target: Math.min(at, Math.max(0, total - 0.4)) }
+    setTimeout(() => {
+      seekHint.value = null
+    }, 700)
+    stageLastTap = { t: 0, x: 0, y: 0 }
+    return
+  }
+  stageLastTap = { t: now, x, y }
+  if (stageTapTimer) clearTimeout(stageTapTimer)
+  stageTapTimer = setTimeout(() => {
+    stageTapTimer = null
+    togglePlay()
+  }, 240)
+}
+
 function onStagePointerDown(e: PointerEvent) {
   const target = e.target as HTMLElement | null
   // 控制条/按钮区域不接管，避免抢进度条拖动和按钮点击（0.4.107：续播提示条里的「从头播放」也一样）
@@ -1819,74 +1906,67 @@ function onStagePointerDown(e: PointerEvent) {
 function onStagePointerMove(e: PointerEvent) {
   const g = stageGesture
   if (!g || g.id !== e.pointerId) return
-  const dx = e.clientX - g.x
-  const dy = e.clientY - g.y
-  if (g.mode === 'pending') {
-    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return
-    g.mode = Math.abs(dx) > Math.abs(dy) ? 'seek' : 'ignore'
-    if (g.mode === 'ignore') return
-    ctlVisible.value = false
-  }
-  if (g.mode !== 'seek') return
-  const w = Math.max(240, (e.currentTarget as HTMLElement).getBoundingClientRect().width)
-  const delta = Math.round((dx / w) * STAGE_SEEK_SPAN)
-  const total = duration.value || 0
-  const target = Math.max(0, Math.min(g.startT + delta, total > 1 ? total - 0.4 : g.startT + delta))
-  seekHint.value = { delta, target }
+  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  moveStageGesture(g, e.clientX, e.clientY, rect.width)
 }
 
 function onStagePointerUp(e: PointerEvent) {
   const g = stageGesture
-  stageGesture = null
-  if (!g || g.id !== e.pointerId) return
-  if (g.mode === 'seek') {
-    suppressStageClick = true
-    const hint = seekHint.value
-    seekHint.value = null
-    // 只跳一次（播放器内部再做防抖/串行化）
-    if (hint && Math.abs(hint.delta) >= 2) requestSeekTo(hint.target)
-    setTimeout(() => {
-      suppressStageClick = false
-    }, 400)
+  if (!g || g.id !== e.pointerId) {
+    stageGesture = null
     return
   }
-  if (g.mode === 'ignore') return
-  // 鼠标交给 click / dblclick，触摸在这里判定单击 vs 双击
-  if (e.pointerType === 'mouse') return
-  suppressStageClick = true
-  setTimeout(() => {
-    suppressStageClick = false
-  }, 400)
-  const now = Date.now()
-  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-  if (now - stageLastTap.t < 320 && Math.abs(e.clientX - stageLastTap.x) < 80) {
-    if (stageTapTimer) {
-      clearTimeout(stageTapTimer)
-      stageTapTimer = null
-    }
-    const step = Number(settings.settings.seekStep) || 10
-    const leftHalf = e.clientX < rect.left + rect.width / 2
-    const at = Math.max(0, playAt() + (leftHalf ? -step : step))
-    requestSeekTo(at)
-    const total = duration.value || at
-    seekHint.value = { delta: leftHalf ? -step : step, target: Math.min(at, Math.max(0, total - 0.4)) }
-    setTimeout(() => {
-      seekHint.value = null
-    }, 700)
-    stageLastTap = { t: 0, x: 0, y: 0 }
-    return
-  }
-  stageLastTap = { t: now, x: e.clientX, y: e.clientY }
-  if (stageTapTimer) clearTimeout(stageTapTimer)
-  stageTapTimer = setTimeout(() => {
-    stageTapTimer = null
-    togglePlay()
-  }, 240)
+  finishStageGesture(e.clientX, e.clientY, e.pointerType !== 'mouse')
 }
 
 function onStagePointerCancel() {
-  stageGesture = null
-  seekHint.value = null
+  if (stageGesture && stageGesture.id !== -1) {
+    stageGesture = null
+    seekHint.value = null
+  }
+}
+
+/* 0.4.124：touch 事件兜底——个别 WebView/手势冲突下 pointermove 可能被吞，touch 事件还在时照样能横滑。
+ * 规则：只有「没有 pointer 手势接管」（stageGesture 为空或 id === -1）时才由 touch 处理，避免双触发。 */
+function onStageTouchStart(e: TouchEvent) {
+  if (stageGesture) return
+  const t = e.touches && e.touches[0]
+  if (!t) return
+  const target = e.target as HTMLElement | null
+  if (target && target.closest && target.closest('.stage-ui, .resume-tip')) return
+  stageGesture = {
+    id: -1,
+    x: t.clientX,
+    y: t.clientY,
+    startT: playAt(),
+    mode: 'pending',
+  }
+}
+
+function onStageTouchMove(e: TouchEvent) {
+  const g = stageGesture
+  if (!g || g.id !== -1) return
+  const t = e.touches && e.touches[0]
+  if (!t) return
+  try {
+    e.preventDefault()
+  } catch {}
+  const rect = stageEl()?.getBoundingClientRect()
+  moveStageGesture(g, t.clientX, t.clientY, rect ? rect.width : 0)
+}
+
+function onStageTouchEnd(e: TouchEvent) {
+  const g = stageGesture
+  if (!g || g.id !== -1) return
+  const t = (e.changedTouches && e.changedTouches[0]) || null
+  finishStageGesture(t ? t.clientX : g.x, t ? t.clientY : g.y, true)
+}
+
+function onStageTouchCancel() {
+  if (stageGesture && stageGesture.id === -1) {
+    stageGesture = null
+    seekHint.value = null
+  }
 }
 
 function onVideoClick() {
@@ -2166,6 +2246,10 @@ onBeforeUnmount(() => {
           @pointermove="onStagePointerMove"
           @pointerup="onStagePointerUp"
           @pointercancel="onStagePointerCancel"
+          @touchstart="onStageTouchStart"
+          @touchmove="onStageTouchMove"
+          @touchend="onStageTouchEnd"
+          @touchcancel="onStageTouchCancel"
         >
           <video ref="videoEl" playsinline preload="auto" @click="onVideoClick" />
 
